@@ -27,12 +27,16 @@
     </div>
   </header>
 
-  <section class="hero">
+  <section class="hero" id="heroSection">
+    <div class="hero-backdrop" id="heroBackdrop"></div>
+    <div class="hero-overlay"></div>
     <div class="hero-content">
-      <span class="hero-badge">Выбор редакции</span>
-      <h1 id="heroTitle">Интерстеллар</h1>
-      <p id="heroDesc">Группа исследователей отправляется через червоточину в поисках новой планеты для человечества.</p>
-      <button class="btn btn-primary" id="heroWatchBtn">▶ Смотреть сейчас</button>
+      <span class="hero-badge" id="heroMeta">Выбор редакции</span>
+      <h1 id="heroTitle">Загрузка...</h1>
+      <p id="heroDesc"></p>
+      <div class="hero-actions">
+        <button class="btn btn-primary" id="heroWatchBtn">▶ Смотреть сейчас</button>
+      </div>
     </div>
   </section>
 
@@ -50,10 +54,7 @@
         <h3 id="modalTitle">Название фильма</h3>
         <button class="close-btn" data-close="playerModal" aria-label="Закрыть">&times;</button>
       </div>
-      <video id="videoPlayer" controls preload="metadata">
-        <source id="videoSource" src="" type="video/mp4" />
-        Ваш браузер не поддерживает воспроизведение видео.
-      </video>
+      <div class="player-wrap" id="playerWrap"></div>
       <div class="modal-desc" id="modalDesc"></div>
     </div>
   </div>
@@ -61,7 +62,7 @@
   <div class="modal" id="addModal" role="dialog" aria-modal="true">
     <div class="modal-box modal-form-box">
       <div class="modal-header">
-        <h3>Добавить фильм</h3>
+        <h3>Добавить фильм или трейлер</h3>
         <button class="close-btn" data-close="addModal" aria-label="Закрыть">&times;</button>
       </div>
       <form id="addMovieForm" class="movie-form">
@@ -91,13 +92,13 @@
         </div>
 
         <label>
-          Ссылка на постер (необязательно)
+          Ссылка на постер (необязательно — подтянется сам)
           <input type="url" id="newPoster" placeholder="https://example.com" />
         </label>
 
         <label>
-          Прямая ссылка на видео (.mp4) *
-          <input type="url" id="newVideo" required placeholder="https://example.com" />
+          Ссылка на фильм / трейлер (.mp4, YouTube или VK) *
+          <input type="url" id="newVideo" required placeholder="https://youtube.com... или .mp4" />
         </label>
 
         <label>
@@ -105,7 +106,7 @@
           <textarea id="newDesc" rows="3" maxlength="500" placeholder="Краткий сюжет фильма..."></textarea>
         </label>
 
-        <button type="submit" class="btn btn-primary full-width">Сохранить фильм</button>
+        <button type="submit" class="btn btn-primary full-width">Сохранить в облако</button>
       </form>
     </div>
   </div>

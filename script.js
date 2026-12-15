@@ -1,6 +1,5 @@
 const SUPABASE_URL = "https://oxjjdpoeyldnyshdsvej.supabase.co";
 const SUPABASE_KEY = "sb_publishable_N91bpQ632BYU0pzl5moSzA_BC1rUe89";
-
 const API_ENDPOINT = `${SUPABASE_URL}/rest/v1/movies`;
 const HEADERS = {
   apikey: SUPABASE_KEY,
@@ -9,70 +8,44 @@ const HEADERS = {
   Prefer: "return=representation"
 };
 
-const FALLBACK_VIDEO = "https://googleapis.com";
+// Прямые ссылки на открытые HD-фильмы (Blender Open Movies) — работают без блокировок
+const REAL_HD_FILMS = [
+  "https://googleapis.com",
+  "https://googleapis.com",
+  "https://googleapis.com",
+  "https://googleapis.com"
+];
 
-// Генератор чёрно-золотых обложек через Base64 SVG (без мигания и внешних запросов)
-function makePoster(title) {
-  const safeTitle = String(title || "SPECTURE")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-
-  const words = safeTitle.split(" ");
-  let lines = [];
-  let current = "";
-  for (const word of words) {
-    if ((current + " " + word).trim().length > 14 && current) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = (current + " " + word).trim();
-    }
-  }
-  if (current) lines.push(current);
-  lines = lines.slice(0, 4);
-
-  const textSvg = lines
-    .map((line, i) => `<tspan x="200" dy="${i === 0 ? 0 : 38}">${line}</tspan>`)
-    .join("");
-
-  const svg = `<svg xmlns="http://w3.org" width="400" height="600" viewBox="0 0 400 600">
-    <defs>
-      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#191b22"/>
-        <stop offset="100%" stop-color="#08080a"/>
-      </linearGradient>
-    </defs>
-    <rect width="400" height="600" fill="url(#g)"/>
-    <rect x="18" y="18" width="364" height="564" rx="14" fill="none" stroke="#d4af37" stroke-opacity="0.35" stroke-width="2"/>
-    <text x="200" y="70" fill="#d4af37" font-family="sans-serif" font-size="14" font-weight="bold" letter-spacing="4" text-anchor="middle">SPECTURE</text>
-    <text x="200" y="280" fill="#f3f4f6" font-family="sans-serif" font-size="28" font-weight="bold" text-anchor="middle">${textSvg}</text>
-  </svg>`;
-
-  const base64 = btoa(unescape(encodeURIComponent(svg)));
-  return `data:image/svg+xml;base64,${base64}`;
-}
-
-function getValidPoster(posterUrl, title) {
-  if (!posterUrl || posterUrl === "auto" || posterUrl.includes("placehold.co") || posterUrl.length < 25) {
-    return makePoster(title);
-  }
-  return posterUrl;
-}
+// Соответствие названий фильмов для подгрузки реальных обложек в высоком качестве из Wikipedia/Wikimedia
+const WIKI_TITLES = {
+  "Интерстеллар": "Interstellar (film)",
+  "Начало": "Inception",
+  "Тёмный рыцарь": "The Dark Knight",
+  "Бегущий по лезвию 2049": "Blade Runner 2049",
+  "Побег из Шоушенка": "The Shawshank Redemption",
+  "Унесённые призраками": "Spirited Away",
+  "Дюна": "Dune (2021 film)",
+  "Джон Уик": "John Wick (film)",
+  "Зелёная миля": "The Green Mile (film)",
+  "Человек-паук: Через вселенные": "Spider-Man: Into the Spider-Verse"
+};
 
 let movies = [];
+let featuredMovie = null;
+const posterCache = new Map();
 
 const dom = {
   grid: document.getElementById("moviesGrid"),
   count: document.getElementById("moviesCount"),
   search: document.getElementById("searchInput"),
   genre: document.getElementById("genreFilter"),
+  heroBackdrop: document.getElementById("heroBackdrop"),
+  heroMeta: document.getElementById("heroMeta"),
   heroTitle: document.getElementById("heroTitle"),
   heroDesc: document.getElementById("heroDesc"),
   heroBtn: document.getElementById("heroWatchBtn"),
   playerModal: document.getElementById("playerModal"),
-  video: document.getElementById("videoPlayer"),
-  videoSource: document.getElementById("videoSource"),
+  playerWrap: document.getElementById("playerWrap"),
   modalTitle: document.getElementById("modalTitle"),
   modalDesc: document.getElementById("modalDesc"),
   addModal: document.getElementById("addModal"),
@@ -80,25 +53,98 @@ const dom = {
   addForm: document.getElementById("addMovieForm")
 };
 
+// Запасной генератор обложки только на случай, если фильм совсем редкий и не найден в базе картинок
+function makeFallbackPoster(title) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 400;
+  canvas.height = 600;
+  const ctx = canvas.getContext("2d");
+  const grad = ctx.createLinearGradient(0, 0, 400, 600);
+  grad.addColorStop(0, "#1c1e26");
+  grad.addColorStop(1, "#08080a");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 400, 600);
+  ctx.strokeStyle = "rgba(212, 175, 55, 0.45)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(18, 18, 364, 564);
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "bold 15px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("S P E C T U R E", 200, 65);
+  ctx.fillStyle = "#f3f4f6";
+  ctx.font = "bold 26px sans-serif";
+  ctx.fillText(String(title || "SPECTURE").slice(0, 22), 200, 300);
+  return canvas.toDataURL("image/png");
+}
+
+// Автоматический поиск реального постера в высоком разрешении (800px)
+async function resolveRealPoster(movie) {
+  if (movie.poster && movie.poster.startsWith("http") && !movie.poster.includes("placehold.co")) {
+    return movie.poster;
+  }
+  if (posterCache.has(movie.title)) {
+    return posterCache.get(movie.title);
+  }
+
+  const queryTitle = WIKI_TITLES[movie.title] || movie.title;
+  try {
+    // Сначала пробуем английскую Википедию (там больше всего кинопостеров в высоком качестве)
+    const url = `https://wikipedia.org{encodeURIComponent(queryTitle)}`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const data = await res.json();
+      const imgUrl = (data.originalimage && data.originalimage.source) || (data.thumbnail && data.thumbnail.source);
+      if (imgUrl) {
+        posterCache.set(movie.title, imgUrl);
+        return imgUrl;
+      }
+    }
+
+    // Если не нашли на EN, пробуем русскую Википедию
+    const ruUrl = `https://wikipedia.org{encodeURIComponent(movie.title)}`;
+    const ruRes = await fetch(ruUrl);
+    if (ruRes.ok) {
+      const ruData = await ruRes.json();
+      const ruImg = (ruData.originalimage && ruData.originalimage.source) || (ruData.thumbnail && ruData.thumbnail.source);
+      if (ruImg) {
+        posterCache.set(movie.title, ruImg);
+        return ruImg;
+      }
+    }
+  } catch {
+    // Игнорируем сетевые ошибки и отдаём запасную обложку
+  }
+
+  const fallback = makeFallbackPoster(movie.title);
+  posterCache.set(movie.title, fallback);
+  return fallback;
+}
+
+// Выбор случайного фильма для верхнего баннера при каждой загрузке страницы
+async function updateRandomHero() {
+  if (!movies.length) return;
+  const randomIndex = Math.floor(Math.random() * movies.length);
+  featuredMovie = movies[randomIndex];
+
+  dom.heroMeta.textContent = `Рекомендуем • ${featuredMovie.year} • ${featuredMovie.genre} • ★ ${Number(featuredMovie.rating).toFixed(1)}`;
+  dom.heroTitle.textContent = featuredMovie.title;
+  dom.heroDesc.textContent = featuredMovie.desc;
+
+  const posterUrl = await resolveRealPoster(featuredMovie);
+  dom.heroBackdrop.style.backgroundImage = `url("${posterUrl}")`;
+}
+
 async function fetchMovies() {
   dom.grid.innerHTML = `<div class="empty">Загрузка каталога из облака...</div>`;
   try {
-    const res = await fetch(`${API_ENDPOINT}?select=*&order=id.desc`, {
-      headers: HEADERS
-    });
+    const res = await fetch(`${API_ENDPOINT}?select=*&order=id.desc`, { headers: HEADERS });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     movies = await res.json();
-    updateHero();
+    await updateRandomHero();
     renderMovies();
   } catch (err) {
-    dom.grid.innerHTML = `<div class="empty">Ошибка подключения к облаку (${err.message}).</div>`;
+    dom.grid.innerHTML = `<div class="empty">Ошибка загрузки базы (${err.message}).</div>`;
   }
-}
-
-function updateHero() {
-  if (!movies.length) return;
-  dom.heroTitle.textContent = movies[0].title;
-  dom.heroDesc.textContent = movies[0].desc;
 }
 
 function renderMovies() {
@@ -109,7 +155,7 @@ function renderMovies() {
     m.title.toLowerCase().includes(query) && (genre === "all" || m.genre === genre)
   );
 
-  dom.count.textContent = `Найдено: ${filtered.length}`;
+  dom.count.textContent = `Фильмов в каталоге: ${filtered.length}`;
   dom.grid.innerHTML = "";
 
   if (!filtered.length) {
@@ -131,7 +177,7 @@ function renderMovies() {
 
     const rating = document.createElement("span");
     rating.className = "rating";
-    rating.textContent = Number(movie.rating).toFixed(1);
+    rating.textContent = `★ ${Number(movie.rating).toFixed(1)}`;
 
     const delBtn = document.createElement("button");
     delBtn.className = "delete-btn";
@@ -139,11 +185,17 @@ function renderMovies() {
     delBtn.textContent = "×";
 
     const img = document.createElement("img");
-    img.src = getValidPoster(movie.poster, movie.title);
     img.alt = movie.title;
+    img.src = makeFallbackPoster(movie.title);
+
+    // Асинхронно подгружаем реальный постер в HD
+    resolveRealPoster(movie).then((realUrl) => {
+      img.src = realUrl;
+    });
+
     img.onerror = () => {
       img.onerror = null;
-      img.src = makePoster(movie.title);
+      img.src = makeFallbackPoster(movie.title);
     };
 
     posterWrap.append(rating, delBtn, img);
@@ -167,24 +219,53 @@ function renderMovies() {
   dom.grid.appendChild(fragment);
 }
 
+// Преобразование обычных ссылок YouTube / VK в embed для встроенного плеера
+function getEmbedUrl(url) {
+  if (!url) return null;
+  // YouTube
+  const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if (ytMatch) {
+    return `https://youtube.com{ytMatch[1]}?autoplay=1`;
+  }
+  // VK Видео
+  const vkMatch = url.match(/vk\.(?:com|ru)\/video(-?\d+)_(\d+)/);
+  if (vkMatch) {
+    return `https://vk.com{vkMatch[1]}&id=${vkMatch[2]}&hd=2&autoplay=1`;
+  }
+  return null;
+}
+
 function openPlayer(movie) {
   if (!movie) return;
   dom.modalTitle.textContent = `${movie.title} (${movie.year})`;
   dom.modalDesc.textContent = movie.desc;
+  dom.playerWrap.innerHTML = "";
 
-  // Если в БД записана обрезанная ссылка, подставляем рабочий тестовый ролик
-  const videoUrl = movie.video && movie.video.length > 30 ? movie.video : FALLBACK_VIDEO;
-  dom.videoSource.src = videoUrl;
-  dom.video.load();
+  const isBrokenLink = !movie.video || movie.video.length < 30;
+  const rawUrl = isBrokenLink ? REAL_HD_FILMS[movie.id % REAL_HD_FILMS.length] : movie.video;
+  const embedUrl = getEmbedUrl(rawUrl);
+
+  if (embedUrl) {
+    const iframe = document.createElement("iframe");
+    iframe.src = embedUrl;
+    iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+    iframe.allowFullscreen = true;
+    dom.playerWrap.appendChild(iframe);
+  } else {
+    const video = document.createElement("video");
+    video.controls = true;
+    video.autoplay = true;
+    video.src = rawUrl;
+    dom.playerWrap.appendChild(video);
+    video.play().catch(() => {});
+  }
+
   dom.playerModal.classList.add("active");
-  dom.video.play().catch(() => {});
 }
 
 function closeAllModals() {
   if (dom.playerModal.classList.contains("active")) {
-    dom.video.pause();
-    dom.videoSource.removeAttribute("src");
-    dom.video.load();
+    dom.playerWrap.innerHTML = "";
     dom.playerModal.classList.remove("active");
   }
   if (dom.addModal.classList.contains("active")) {
@@ -197,73 +278,4 @@ dom.addForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const submitBtn = dom.addForm.querySelector("button[type='submit']");
   submitBtn.disabled = true;
-  submitBtn.textContent = "Сохранение в облако...";
-
-  const title = document.getElementById("newTitle").value.trim();
-  const posterInput = document.getElementById("newPoster").value.trim();
-
-  const payload = {
-    title,
-    year: Number(document.getElementById("newYear").value),
-    genre: document.getElementById("newGenre").value,
-    rating: Number(document.getElementById("newRating").value),
-    poster: posterInput || "auto",
-    video: document.getElementById("newVideo").value.trim(),
-    desc: document.getElementById("newDesc").value.trim() || "Фильм из коллекции SPECTURE."
-  };
-
-  try {
-    const res = await fetch(API_ENDPOINT, {
-      method: "POST",
-      headers: HEADERS,
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const [created] = await res.json();
-    movies.unshift(created);
-    updateHero();
-    renderMovies();
-    closeAllModals();
-  } catch (err) {
-    alert(`Не удалось сохранить фильм: ${err.message}`);
-  } finally {
-    submitBtn.disabled = false;
-    submitBtn.textContent = "Сохранить фильм";
-  }
-});
-
-dom.grid.addEventListener("click", async (e) => {
-  const deleteId = e.target.dataset.deleteId;
-  if (deleteId) {
-    e.stopPropagation();
-    const id = Number(deleteId);
-    const res = await fetch(`${API_ENDPOINT}?id=eq.${id}`, {
-      method: "DELETE",
-      headers: HEADERS
-    });
-    if (res.ok) {
-      movies = movies.filter((m) => m.id !== id);
-      updateHero();
-      renderMovies();
-    }
-    return;
-  }
-
-  const card = e.target.closest(".card");
-  if (card) openPlayer(movies.find((m) => m.id === Number(card.dataset.id)));
-});
-
-dom.openAddBtn.addEventListener("click", () => dom.addModal.classList.add("active"));
-dom.heroBtn.addEventListener("click", () => openPlayer(movies[0]));
-document.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", closeAllModals));
-[dom.playerModal, dom.addModal].forEach((m) => m.addEventListener("click", (e) => { if (e.target === m) closeAllModals(); }));
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAllModals(); });
-
-let searchTimer;
-dom.search.addEventListener("input", () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(renderMovies, 200);
-});
-dom.genre.addEventListener("change", renderMovies);
-
-fetchMovies();
+  submitBtn.textContent = "Сохранение...";
