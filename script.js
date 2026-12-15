@@ -1,4 +1,4 @@
-const SUPABASE_URL = "https://supabase.co";
+const SUPABASE_URL = "https://oxjjdpoeyldnyshdsvej.supabase.co";
 const SUPABASE_KEY = "sb_publishable_N91bpQ632BYU0pzl5moSzA_BC1rUe89";
 
 const API_ENDPOINT = `${SUPABASE_URL}/rest/v1/movies`;
