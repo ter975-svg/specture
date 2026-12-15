@@ -1,37 +1,19 @@
-const STORAGE_KEY = "specture_catalog_v2";
+// Вставьте сюда API URL и Publishable/anon ключ из проекта spctr
+const SUPABASE_URL = "https://oxjjdpoeyldnyshdsvej.supabase.co";
+const SUPABASE_KEY = "sb_publishable_N91bpQ632BYU0pzl5moSzA_BC1rUe89";
 
-const V1 = "https://googleapis.com";
-const V2 = "https://googleapis.com";
-const V3 = "https://googleapis.com";
-const V4 = "https://googleapis.com";
+const API_ENDPOINT = `${SUPABASE_URL.replace(/\/$/, "")}/rest/v1/movies`;
+const HEADERS = {
+  apikey: SUPABASE_KEY,
+  Authorization: `Bearer ${SUPABASE_KEY}`,
+  "Content-Type": "application/json",
+  Prefer: "return=representation"
+};
 
 const makePoster = (title) =>
   `https://placehold.co{encodeURIComponent(title)}`;
 
-const DEFAULT_MOVIES = [
-  { id: 1, title: "Интерстеллар", year: 2014, genre: "Фантастика", rating: 8.6, poster: makePoster("Интерстеллар"), video: V1, desc: "Группа исследователей отправляется через червоточину в поисках новой планеты для человечества." },
-  { id: 2, title: "Начало", year: 2010, genre: "Фантастика", rating: 8.7, poster: makePoster("Начало"), video: V2, desc: "Специалист по краже секретов из подсознания получает задание внедрить идею в разум наследника корпорации." },
-  { id: 3, title: "Тёмный рыцарь", year: 2008, genre: "Боевик", rating: 8.5, poster: makePoster("Тёмный рыцарь"), video: V4, desc: "Бэтмен сталкивается с Джокером — криминальным гением, погружающим Готэм в хаос." },
-  { id: 4, title: "Бегущий по лезвию 2049", year: 2017, genre: "Фантастика", rating: 7.8, poster: makePoster("Бегущий по лезвию"), video: V1, desc: "Офицер полиции раскрывает давнюю тайну, способную разрушить остатки общества." },
-  { id: 5, title: "Побег из Шоушенка", year: 1994, genre: "Драма", rating: 9.1, poster: makePoster("Побег из Шоушенка"), video: V3, desc: "История невиновного банкира, который находит надежду и свободу за стенами суровой тюрьмы." },
-  { id: 6, title: "Унесённые призраками", year: 2001, genre: "Анимация", rating: 8.5, poster: makePoster("Унесённые призраками"), video: V2, desc: "Девочка Тихиро попадает в таинственный мир духов и должна спасти своих родителей." },
-  { id: 7, title: "Дюна", year: 2021, genre: "Фантастика", rating: 7.7, poster: makePoster("Дюна"), video: V1, desc: "Наследник великого дома отправляется на самую опасную планету во Вселенной — Арракис." },
-  { id: 8, title: "Джон Уик", year: 2014, genre: "Боевик", rating: 7.4, poster: makePoster("Джон Уик"), video: V4, desc: "Бывший наёмный убийца возвращается в криминальный мир ради мести." },
-  { id: 9, title: "Зелёная миля", year: 1999, genre: "Драма", rating: 9.1, poster: makePoster("Зелёная миля"), video: V3, desc: "Надзиратель тюрьмы сталкивается с заключённым, обладающим сверхъестественным даром исцеления." },
-  { id: 10, title: "Человек-паук: Через вселенные", year: 2018, genre: "Анимация", rating: 8.4, poster: makePoster("Человек-паук"), video: V2, desc: "Подросток Майлз Моралес объединяется с героями из параллельных измерений." }
-];
-
-function loadMovies() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    const parsed = saved ? JSON.parse(saved) : null;
-    return Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_MOVIES];
-  } catch {
-    return [...DEFAULT_MOVIES];
-  }
-}
-
-let movies = loadMovies();
+let movies = [];
 
 const dom = {
   grid: document.getElementById("moviesGrid"),
@@ -51,8 +33,19 @@ const dom = {
   addForm: document.getElementById("addMovieForm")
 };
 
-function saveMovies() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(movies));
+async function fetchMovies() {
+  dom.grid.innerHTML = `<div class="empty">Загрузка каталога из облака spctr...</div>`;
+  try {
+    const res = await fetch(`${API_ENDPOINT}?select=*&order=id.desc`, {
+      headers: HEADERS
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    movies = await res.json();
+    updateHero();
+    renderMovies();
+  } catch (err) {
+    dom.grid.innerHTML = `<div class="empty">Ошибка подключения к Supabase (${err.message}). Проверьте SUPABASE_URL и SUPABASE_KEY в script.js.</div>`;
+  }
 }
 
 function updateHero() {
@@ -148,33 +141,60 @@ function closeAllModals() {
   }
 }
 
-dom.addForm.addEventListener("submit", (e) => {
+dom.addForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const title = document.getElementById("newTitle").value.trim();
-  const year = Number(document.getElementById("newYear").value);
-  const genre = document.getElementById("newGenre").value;
-  const rating = Number(document.getElementById("newRating").value);
-  const poster = document.getElementById("newPoster").value.trim() || makePoster(title);
-  const video = document.getElementById("newVideo").value.trim();
-  const desc = document.getElementById("newDesc").value.trim() || "Фильм из коллекции SPECTURE.";
+  const submitBtn = dom.addForm.querySelector("button[type='submit']");
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Сохранение в облако...";
 
-  movies.unshift({ id: Date.now(), title, year, genre, rating, poster, video, desc });
-  saveMovies();
-  updateHero();
-  renderMovies();
-  closeAllModals();
+  const title = document.getElementById("newTitle").value.trim();
+  const payload = {
+    title,
+    year: Number(document.getElementById("newYear").value),
+    genre: document.getElementById("newGenre").value,
+    rating: Number(document.getElementById("newRating").value),
+    poster: document.getElementById("newPoster").value.trim() || makePoster(title),
+    video: document.getElementById("newVideo").value.trim(),
+    desc: document.getElementById("newDesc").value.trim() || "Фильм из коллекции SPECTURE."
+  };
+
+  try {
+    const res = await fetch(API_ENDPOINT, {
+      method: "POST",
+      headers: HEADERS,
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const [created] = await res.json();
+    movies.unshift(created);
+    updateHero();
+    renderMovies();
+    closeAllModals();
+  } catch (err) {
+    alert(`Не удалось сохранить фильм: ${err.message}`);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Сохранить фильм";
+  }
 });
 
-dom.grid.addEventListener("click", (e) => {
+dom.grid.addEventListener("click", async (e) => {
   const deleteId = e.target.dataset.deleteId;
   if (deleteId) {
     e.stopPropagation();
-    movies = movies.filter((m) => m.id !== Number(deleteId));
-    saveMovies();
-    updateHero();
-    renderMovies();
+    const id = Number(deleteId);
+    const res = await fetch(`${API_ENDPOINT}?id=eq.${id}`, {
+      method: "DELETE",
+      headers: HEADERS
+    });
+    if (res.ok) {
+      movies = movies.filter((m) => m.id !== id);
+      updateHero();
+      renderMovies();
+    }
     return;
   }
+
   const card = e.target.closest(".card");
   if (card) openPlayer(movies.find((m) => m.id === Number(card.dataset.id)));
 });
@@ -184,8 +204,12 @@ dom.heroBtn.addEventListener("click", () => openPlayer(movies[0]));
 document.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", closeAllModals));
 [dom.playerModal, dom.addModal].forEach((m) => m.addEventListener("click", (e) => { if (e.target === m) closeAllModals(); }));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAllModals(); });
-dom.search.addEventListener("input", renderMovies);
+
+let searchTimer;
+dom.search.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(renderMovies, 200);
+});
 dom.genre.addEventListener("change", renderMovies);
 
-updateHero();
-renderMovies();
+fetchMovies();
