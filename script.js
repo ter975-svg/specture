@@ -1,8 +1,7 @@
-// Вставьте сюда API URL и Publishable/anon ключ из проекта spctr
-const SUPABASE_URL = "https://oxjjdpoeyldnyshdsvej.supabase.co";
+const SUPABASE_URL = "https://supabase.co";
 const SUPABASE_KEY = "sb_publishable_N91bpQ632BYU0pzl5moSzA_BC1rUe89";
 
-const API_ENDPOINT = `${SUPABASE_URL.replace(/\/$/, "")}/rest/v1/movies`;
+const API_ENDPOINT = `${SUPABASE_URL}/rest/v1/movies`;
 const HEADERS = {
   apikey: SUPABASE_KEY,
   Authorization: `Bearer ${SUPABASE_KEY}`,
@@ -10,8 +9,56 @@ const HEADERS = {
   Prefer: "return=representation"
 };
 
-const makePoster = (title) =>
-  `https://placehold.co{encodeURIComponent(title)}`;
+const FALLBACK_VIDEO = "https://googleapis.com";
+
+// Генератор чёрно-золотых обложек через Base64 SVG (без мигания и внешних запросов)
+function makePoster(title) {
+  const safeTitle = String(title || "SPECTURE")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+
+  const words = safeTitle.split(" ");
+  let lines = [];
+  let current = "";
+  for (const word of words) {
+    if ((current + " " + word).trim().length > 14 && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = (current + " " + word).trim();
+    }
+  }
+  if (current) lines.push(current);
+  lines = lines.slice(0, 4);
+
+  const textSvg = lines
+    .map((line, i) => `<tspan x="200" dy="${i === 0 ? 0 : 38}">${line}</tspan>`)
+    .join("");
+
+  const svg = `<svg xmlns="http://w3.org" width="400" height="600" viewBox="0 0 400 600">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#191b22"/>
+        <stop offset="100%" stop-color="#08080a"/>
+      </linearGradient>
+    </defs>
+    <rect width="400" height="600" fill="url(#g)"/>
+    <rect x="18" y="18" width="364" height="564" rx="14" fill="none" stroke="#d4af37" stroke-opacity="0.35" stroke-width="2"/>
+    <text x="200" y="70" fill="#d4af37" font-family="sans-serif" font-size="14" font-weight="bold" letter-spacing="4" text-anchor="middle">SPECTURE</text>
+    <text x="200" y="280" fill="#f3f4f6" font-family="sans-serif" font-size="28" font-weight="bold" text-anchor="middle">${textSvg}</text>
+  </svg>`;
+
+  const base64 = btoa(unescape(encodeURIComponent(svg)));
+  return `data:image/svg+xml;base64,${base64}`;
+}
+
+function getValidPoster(posterUrl, title) {
+  if (!posterUrl || posterUrl === "auto" || posterUrl.includes("placehold.co") || posterUrl.length < 25) {
+    return makePoster(title);
+  }
+  return posterUrl;
+}
 
 let movies = [];
 
@@ -34,7 +81,7 @@ const dom = {
 };
 
 async function fetchMovies() {
-  dom.grid.innerHTML = `<div class="empty">Загрузка каталога из облака spctr...</div>`;
+  dom.grid.innerHTML = `<div class="empty">Загрузка каталога из облака...</div>`;
   try {
     const res = await fetch(`${API_ENDPOINT}?select=*&order=id.desc`, {
       headers: HEADERS
@@ -44,7 +91,7 @@ async function fetchMovies() {
     updateHero();
     renderMovies();
   } catch (err) {
-    dom.grid.innerHTML = `<div class="empty">Ошибка подключения к Supabase (${err.message}). Проверьте SUPABASE_URL и SUPABASE_KEY в script.js.</div>`;
+    dom.grid.innerHTML = `<div class="empty">Ошибка подключения к облаку (${err.message}).</div>`;
   }
 }
 
@@ -92,10 +139,12 @@ function renderMovies() {
     delBtn.textContent = "×";
 
     const img = document.createElement("img");
-    img.src = movie.poster;
+    img.src = getValidPoster(movie.poster, movie.title);
     img.alt = movie.title;
-    img.loading = "lazy";
-    img.onerror = () => { img.src = makePoster(movie.title); };
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = makePoster(movie.title);
+    };
 
     posterWrap.append(rating, delBtn, img);
 
@@ -122,7 +171,10 @@ function openPlayer(movie) {
   if (!movie) return;
   dom.modalTitle.textContent = `${movie.title} (${movie.year})`;
   dom.modalDesc.textContent = movie.desc;
-  dom.videoSource.src = movie.video;
+
+  // Если в БД записана обрезанная ссылка, подставляем рабочий тестовый ролик
+  const videoUrl = movie.video && movie.video.length > 30 ? movie.video : FALLBACK_VIDEO;
+  dom.videoSource.src = videoUrl;
   dom.video.load();
   dom.playerModal.classList.add("active");
   dom.video.play().catch(() => {});
@@ -148,12 +200,14 @@ dom.addForm.addEventListener("submit", async (e) => {
   submitBtn.textContent = "Сохранение в облако...";
 
   const title = document.getElementById("newTitle").value.trim();
+  const posterInput = document.getElementById("newPoster").value.trim();
+
   const payload = {
     title,
     year: Number(document.getElementById("newYear").value),
     genre: document.getElementById("newGenre").value,
     rating: Number(document.getElementById("newRating").value),
-    poster: document.getElementById("newPoster").value.trim() || makePoster(title),
+    poster: posterInput || "auto",
     video: document.getElementById("newVideo").value.trim(),
     desc: document.getElementById("newDesc").value.trim() || "Фильм из коллекции SPECTURE."
   };
