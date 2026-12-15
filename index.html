@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPECTURE — Онлайн-кинотеатр</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header>
+    <div class="header-left">
+      <button class="btn btn-outline" id="openAddModalBtn">+ Добавить фильм</button>
+    </div>
+
+    <a href="#" class="logo">SPECTURE</a>
+
+    <div class="controls">
+      <input type="text" id="searchInput" placeholder="Поиск фильма..." autocomplete="off" />
+      <select id="genreFilter" aria-label="Фильтр по жанру">
+        <option value="all">Все жанры</option>
+        <option value="Фантастика">Фантастика</option>
+        <option value="Боевик">Боевик</option>
+        <option value="Драма">Драма</option>
+        <option value="Анимация">Анимация</option>
+      </select>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-content">
+      <span class="hero-badge">Выбор редакции</span>
+      <h1 id="heroTitle">Интерстеллар</h1>
+      <p id="heroDesc">Группа исследователей отправляется через червоточину в поисках новой планеты для человечества.</p>
+      <button class="btn btn-primary" id="heroWatchBtn">▶ Смотреть сейчас</button>
+    </div>
+  </section>
+
+  <main>
+    <div class="section-header">
+      <h2 class="section-title">Каталог фильмов</h2>
+      <span class="movies-count" id="moviesCount"></span>
+    </div>
+    <div class="grid" id="moviesGrid"></div>
+  </main>
+
+  <div class="modal" id="playerModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalTitle">Название фильма</h3>
+        <button class="close-btn" data-close="playerModal" aria-label="Закрыть">&times;</button>
+      </div>
+      <video id="videoPlayer" controls preload="metadata">
+        <source id="videoSource" src="" type="video/mp4" />
+        Ваш браузер не поддерживает воспроизведение видео.
+      </video>
+      <div class="modal-desc" id="modalDesc"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="addModal" role="dialog" aria-modal="true">
+    <div class="modal-box modal-form-box">
+      <div class="modal-header">
+        <h3>Добавить фильм</h3>
+        <button class="close-btn" data-close="addModal" aria-label="Закрыть">&times;</button>
+      </div>
+      <form id="addMovieForm" class="movie-form">
+        <label>
+          Название фильма *
+          <input type="text" id="newTitle" required maxlength="100" placeholder="Например: Матрица" />
+        </label>
+
+        <div class="form-row">
+          <label>
+            Год выхода *
+            <input type="number" id="newYear" required min="1900" max="2035" value="2025" />
+          </label>
+          <label>
+            Жанр *
+            <select id="newGenre">
+              <option value="Фантастика">Фантастика</option>
+              <option value="Боевик">Боевик</option>
+              <option value="Драма">Драма</option>
+              <option value="Анимация">Анимация</option>
+            </select>
+          </label>
+          <label>
+            Рейтинг *
+            <input type="number" id="newRating" required step="0.1" min="1" max="10" value="8.5" />
+          </label>
+        </div>
+
+        <label>
+          Ссылка на постер (необязательно)
+          <input type="url" id="newPoster" placeholder="https://example.com" />
+        </label>
+
+        <label>
+          Прямая ссылка на видео (.mp4) *
+          <input type="url" id="newVideo" required placeholder="https://example.com" />
+        </label>
+
+        <label>
+          Описание
+          <textarea id="newDesc" rows="3" maxlength="500" placeholder="Краткий сюжет фильма..."></textarea>
+        </label>
+
+        <button type="submit" class="btn btn-primary full-width">Сохранить фильм</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
