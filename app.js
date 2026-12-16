@@ -29,7 +29,10 @@ function closeModals() {
   if ($("playerWrap")) $("playerWrap").innerHTML = "";
   if ($("playerModal")) $("playerModal").classList.remove("active");
   if ($("addModal")) $("addModal").classList.remove("active");
+  if ($("authModal")) $("authModal").classList.remove("active");
   if ($("addMovieForm")) $("addMovieForm").reset();
+  if ($("authForm")) $("authForm").reset();
+  if ($("authMessage")) $("authMessage").textContent = "";
   if ($("archiveResults")) $("archiveResults").innerHTML = "";
   if ($("archiveQuery")) $("archiveQuery").value = "";
 }
@@ -70,7 +73,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Клик по логотипу SPECTURE переносит на главную страницу
   const logoBtn = $("logoHomeBtn") || document.querySelector(".logo");
   if (logoBtn) {
     logoBtn.addEventListener("click", (e) => {
@@ -79,7 +81,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Кнопка "← На главную" внутри баннера раздела
   if ($("heroBackBtn")) {
     $("heroBackBtn").onclick = () => {
       if (typeof openHomePage === "function") openHomePage(true);
@@ -89,11 +90,10 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("openAddModalBtn")) $("openAddModalBtn").onclick = () => $("addModal").classList.add("active");
   if ($("heroWatchBtn")) $("heroWatchBtn").onclick = () => openPlayer(featured || movies[0]);
   document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeModals));
-  [$("playerModal"), $("addModal")].forEach((m) => {
+  [$("playerModal"), $("addModal"), $("authModal")].forEach((m) => {
     if (m) m.onclick = (e) => e.target === m && closeModals();
   });
 
-  // Независимый поиск по всему каталогу
   let timer;
   if ($("searchInput")) {
     $("searchInput").oninput = () => {
@@ -102,7 +102,6 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   }
 
-  // Выбор жанра открывает раздел как отдельную страницу
   if ($("genreFilter")) {
     $("genreFilter").onchange = (e) => {
       const val = e.target.value;
@@ -117,6 +116,7 @@ document.addEventListener("DOMContentLoaded", () => {
     render();
   });
 
+  if (typeof initAuth === "function") initAuth();
   loadMovies();
 });
 
