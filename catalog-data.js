@@ -155,33 +155,44 @@ async function loadMovies() {
   syncRouteFromHash();
   movies = getLocalCache();
   assignStableRandomWeights(movies);
-  const initialPool = currentGenrePage === "all"
-    ? Object.values(getHomePinnedByGenre()).flat()
-    : movies.filter((m) => m.genre === currentGenrePage);
-  await preloadAllPosters(initialPool, 1300);
-  if (currentGenrePage === "all") {
-    homePinnedByGenre = null;
-    getHomePinnedByGenre();
-  }
+
+  // Сначала СРАЗУ рисуем список, чтобы страница никогда не была пустой на GitHub Pages
   if (typeof updateHero === "function") updateHero();
   if (typeof startHeroSlider === "function") startHeroSlider();
   render();
+
+  const initialPool = currentGenrePage === "all"
+    ? Object.values(getHomePinnedByGenre()).flat()
+    : movies.filter((m) => m.genre === currentGenrePage);
+
+  preloadAllPosters(initialPool, 1300).then(() => {
+    if (currentGenrePage === "all") {
+      homePinnedByGenre = null;
+      getHomePinnedByGenre();
+    }
+    if (typeof updateHero === "function") updateHero();
+    render();
+  });
+
   try {
-    const res = await fetchWithTimeout(API + "?select=*&order=id.desc", { headers: HEADERS }, 4000);
+    const res = await fetchWithTimeout(API + "?select=*&order=id.desc", { headers: HEADERS }, 5000);
     if (!res.ok) return;
     const data = await res.json();
-    if (Array.isArray(data) && data.length) {
+    if (Array.isArray(data) && data.length > 0) {
       const oldWeights = new Map(movies.map((m) => [m.id, m._randWeight]));
-      data.forEach((m) => { m._randWeight = oldWeights.has(m.id) ? oldWeights.get(m.id) : Math.random(); });
+      data.forEach((m) => {
+        m._randWeight = oldWeights.has(m.id) ? oldWeights.get(m.id) : Math.random();
+      });
       movies = data;
       saveLocalCache(movies);
       homePinnedByGenre = null;
+      render();
+
       const activePool = currentGenrePage === "all"
         ? Object.values(getHomePinnedByGenre()).flat()
         : movies.filter((m) => m.genre === currentGenrePage);
       await preloadAllPosters(activePool, 1300);
       if (typeof updateHero === "function") updateHero();
-      if (typeof startHeroSlider === "function") startHeroSlider();
       render();
     }
   } catch (e) {}
