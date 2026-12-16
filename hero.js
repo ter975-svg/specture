@@ -38,10 +38,7 @@ function updateHero(specificMovie = null) {
   const backdrop = $("heroBackdrop");
 
   if (content) content.classList.add("fading");
-  if (backdrop) {
-    backdrop.style.opacity = "0";
-    backdrop.style.transform = "scale(1.02)";
-  }
+  if (backdrop) backdrop.style.opacity = "0";
 
   setTimeout(() => {
     if (!featured || featured.id !== activeId) return;
@@ -54,8 +51,7 @@ function updateHero(specificMovie = null) {
       getPoster(featured).then((url) => {
         if (featured && featured.id === activeId) {
           backdrop.style.backgroundImage = 'url("' + url + '")';
-          backdrop.style.opacity = "0.85";
-          backdrop.style.transform = "scale(1)";
+          backdrop.style.opacity = "";
         }
       });
     }

@@ -93,51 +93,69 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 /* Главный баннер без искажения пропорций вертикального постера */
 .hero {
   position: relative;
-  min-height: 440px;
-  padding: 56px 5%;
+  min-height: 480px;
+  padding: 64px 5%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 32px;
   border-bottom: 1px solid var(--border);
   overflow: hidden;
-  background-color: #08080a;
+  background-color: var(--bg);
 }
 
 .hero-backdrop {
   position: absolute;
   top: 0;
-  right: 5%;
-  width: 260px;
-  height: 390px;
-  top: 50%;
-  transform: translateY(-50%);
-  border-radius: var(--radius);
-  border: 1px solid rgba(212, 175, 55, 0.35);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+  right: 0;
+  width: 58%;
+  height: 100%;
   background-size: cover;
-  background-position: center top;
+  background-position: center 22%;
   background-repeat: no-repeat;
-  opacity: 0.95;
-  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0.88;
+  filter: brightness(0.95);
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.85) 28%, #000 55%, #000 82%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.85) 28%, #000 55%, #000 82%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  mask-composite: intersect;
+  transition: opacity 0.45s ease, filter 0.45s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
+}
+
+.hero:hover .hero-backdrop {
+  opacity: 1;
+  filter: brightness(1.15);
+  transform: scale(1.02);
 }
 
 .hero-overlay {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 80% 50%, rgba(212, 175, 55, 0.14), transparent 55%);
+  background:
+    linear-gradient(90deg, var(--bg) 34%, rgba(8, 8, 10, 0.55) 56%, rgba(8, 8, 10, 0.1) 80%, var(--bg) 100%),
+    radial-gradient(circle at 72% 50%, rgba(255, 255, 255, 0.06), rgba(8, 8, 10, 0.65) 75%);
+  transition: opacity 0.45s ease;
+}
+
+.hero:hover .hero-overlay {
+  opacity: 0.82;
 }
 
 .hero-content {
   position: relative;
   z-index: 2;
-  max-width: 580px;
+  max-width: 560px;
   transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1), transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .hero-content.fading { opacity: 0; transform: translateY(8px); }
 .hero-badge { display: inline-block; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent); margin-bottom: 10px; font-weight: 700; }
-.hero h1 { font-size: 2.6rem; margin-bottom: 14px; line-height: 1.15; }
-.hero p { color: #d1d5db; margin-bottom: 26px; font-size: 1rem; }
+.hero h1 { font-size: 2.75rem; margin-bottom: 14px; line-height: 1.15; }
+.hero p { color: #d1d5db; margin-bottom: 26px; font-size: 1.02rem; }
+

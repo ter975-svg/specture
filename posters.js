@@ -1,6 +1,5 @@
 const posters = new Map();
 
-// Автоматически очищаем весь сохранённый кэш обложек при каждом обновлении страницы
 try {
   Object.keys(localStorage).forEach((key) => {
     if (key.startsWith("specture_posters")) {
@@ -10,10 +9,10 @@ try {
 } catch (e) {}
 
 const GENRE_THEMES = {
-  "Фантастика": { top: "#0f172a", bottom: "#08080a", accent: "#38bdf8", glow: "rgba(56, 189, 248, 0.22)" },
-  "Боевик": { top: "#1f120e", bottom: "#08080a", accent: "#f97316", glow: "rgba(249, 115, 22, 0.22)" },
-  "Драма": { top: "#1c1710", bottom: "#08080a", accent: "#d4af37", glow: "rgba(212, 175, 55, 0.24)" },
-  "Анимация": { top: "#0d1f1a", bottom: "#08080a", accent: "#34d399", glow: "rgba(52, 211, 153, 0.22)" }
+  "Фантастика": { top: "#0f172a", bottom: "#08080a", accent: "#d4af37", glow: "rgba(56, 189, 248, 0.22)" },
+  "Боевик": { top: "#1f120e", bottom: "#08080a", accent: "#d4af37", glow: "rgba(249, 115, 22, 0.22)" },
+  "Драма": { top: "#1c1710", bottom: "#08080a", accent: "#d4af37", glow: "rgba(212, 175, 55, 0.26)" },
+  "Анимация": { top: "#0d1f1a", bottom: "#08080a", accent: "#d4af37", glow: "rgba(52, 211, 153, 0.22)" }
 };
 
 function drawRoundedBox(ctx, x, y, w, h, r) {
@@ -46,32 +45,32 @@ function fallbackPoster(movieOrTitle) {
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, 800, 1200);
 
-  const radGrad = ctx.createRadialGradient(400, 520, 40, 400, 520, 460);
+  const radGrad = ctx.createRadialGradient(400, 540, 50, 400, 540, 480);
   radGrad.addColorStop(0, theme.glow);
   radGrad.addColorStop(1, "transparent");
   ctx.fillStyle = radGrad;
   ctx.fillRect(0, 0, 800, 1200);
 
-  drawRoundedBox(ctx, 34, 34, 732, 1132, 36);
-  ctx.strokeStyle = theme.accent;
-  ctx.globalAlpha = 0.45;
-  ctx.lineWidth = 4;
+  drawRoundedBox(ctx, 32, 32, 736, 1136, 68);
+  ctx.strokeStyle = "#d4af37";
+  ctx.globalAlpha = 0.65;
+  ctx.lineWidth = 5;
   ctx.stroke();
   ctx.globalAlpha = 1;
 
-  ctx.fillStyle = theme.accent;
-  ctx.font = "bold 24px sans-serif";
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "bold 28px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("S P E C T U R E", 400, 115);
+  ctx.fillText("S P E C T U R E", 400, 122);
 
   ctx.fillStyle = "#f3f4f6";
-  ctx.font = "bold 50px sans-serif";
+  ctx.font = "bold 64px sans-serif";
   const words = title.split(" ");
   const lines = new Array();
   let line = "";
   for (const w of words) {
     const test = (line + " " + w).trim();
-    if (ctx.measureText(test).width > 620 && line) {
+    if (ctx.measureText(test).width > 640 && line) {
       lines.push(line);
       line = w;
     } else {
@@ -81,23 +80,23 @@ function fallbackPoster(movieOrTitle) {
   if (line) lines.push(line);
 
   const visibleLines = lines.slice(0, 4);
-  const startY = 580 - ((visibleLines.length - 1) * 34);
-  visibleLines.forEach((l, idx) => ctx.fillText(l, 400, startY + idx * 68));
+  const startY = 590 - ((visibleLines.length - 1) * 40);
+  visibleLines.forEach((l, idx) => ctx.fillText(l, 400, startY + idx * 80));
 
   const badgeText = (genre + (year ? " • " + year : "")).toUpperCase();
-  ctx.font = "bold 22px sans-serif";
-  const badgeW = Math.min(540, ctx.measureText(badgeText).width + 64);
-  drawRoundedBox(ctx, 400 - badgeW / 2, 1030, badgeW, 54, 27);
-  ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+  ctx.font = "bold 26px sans-serif";
+  const badgeW = Math.min(600, ctx.measureText(badgeText).width + 76);
+  drawRoundedBox(ctx, 400 - badgeW / 2, 1020, badgeW, 62, 31);
+  ctx.fillStyle = "rgba(212, 175, 55, 0.1)";
   ctx.fill();
-  ctx.strokeStyle = theme.accent;
-  ctx.globalAlpha = 0.35;
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#d4af37";
+  ctx.globalAlpha = 0.5;
+  ctx.lineWidth = 2.5;
   ctx.stroke();
   ctx.globalAlpha = 1;
 
-  ctx.fillStyle = theme.accent;
-  ctx.fillText(badgeText, 400, 1065);
+  ctx.fillStyle = "#d4af37";
+  ctx.fillText(badgeText, 400, 1060);
   return c.toDataURL("image/png");
 }
 
@@ -135,3 +134,5 @@ async function getPoster(movie) {
   posters.set(sessionKey, result);
   return result;
 }
+
+

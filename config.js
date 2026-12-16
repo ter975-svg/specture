@@ -45,6 +45,7 @@ const WIKI_MAP = {
   "Человек-паук: Через вселенные": "Spider-Man: Into the Spider-Verse"
 };
 
+
 const posters = new Map();
 
 // Генератор чётких HD-обложек (800x1200) без мыла на Retina-экранах
