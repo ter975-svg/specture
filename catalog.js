@@ -1,4 +1,5 @@
-const GENRE_LIST = Array.of("Фантастика", "Боевик", "Драма", "Анимация");
+const GENRE_LIST = ["Фантастика", "Боевик", "Драма", "Анимация"];
+let smoothSortTimer = null;
 
 function getMainContainer() {
   return $("catalogContainer") || $("moviesGrid") || document.querySelector("main");
@@ -14,30 +15,76 @@ async function fetchWithTimeout(url, options, ms) {
   }
 }
 
-async function loadMovies() {
-  try {
-    movies = typeof getLocalCache === "function" ? getLocalCache() : (typeof FALLBACK_CATALOG !== "undefined" ? [...FALLBACK_CATALOG] : []);
-    if (typeof updateHero === "function") updateHero();
-    if (typeof startHeroSlider === "function") startHeroSlider();
-    render();
-  } catch (e) {
-    console.error("Ошибка инициализации кэша:", e);
+function assignStableRandomWeights(list) {
+  list.forEach((m) => {
+    if (typeof m._randWeight !== "number") {
+      m._randWeight = Math.random();
+    }
+  });
+}
+
+function hasConfirmedCover(m) {
+  if (m._hasRealPoster === true) return true;
+  if (m._hasRealPoster === false) return false;
+  const sessionKey = (m.title || "") + "_" + (m.year || "");
+  if (typeof verifiedPosterCache !== "undefined" && verifiedPosterCache[sessionKey]) {
+    m._hasRealPoster = true;
+    return true;
   }
+  return false;
+}
+
+function sortMoviesStable(list) {
+  assignStableRandomWeights(list);
+  return [...list].sort((a, b) => {
+    const coverA = hasConfirmedCover(a) ? 1 : 0;
+    const coverB = hasConfirmedCover(b) ? 1 : 0;
+    if (coverA !== coverB) return coverB - coverA;
+    return a._randWeight - b._randWeight;
+  });
+}
+
+function scheduleSmoothSort() {
+  clearTimeout(smoothSortTimer);
+  smoothSortTimer = setTimeout(() => {
+    const q = $("searchInput") ? $("searchInput").value.trim() : "";
+    const g = $("genreFilter") ? $("genreFilter").value : "all";
+    if (q === "" && g === "all") render();
+  }, 600);
+}
+
+async function preloadAllPosters(list, maxWaitMs = 1200) {
+  if (typeof getPoster !== "function" || !list.length) return;
+  const allTasks = Promise.allSettled(list.map((m) => getPoster(m)));
+  const timeout = new Promise((resolve) => setTimeout(resolve, maxWaitMs));
+  await Promise.race([allTasks, timeout]);
+}
+
+async function loadMovies() {
+  movies = getLocalCache();
+  assignStableRandomWeights(movies);
+  await preloadAllPosters(movies, 1200);
+  if (typeof updateHero === "function") updateHero();
+  if (typeof startHeroSlider === "function") startHeroSlider();
+  render();
 
   try {
-    const res = await fetchWithTimeout(API + "?select=*&order=id.desc", { headers: HEADERS }, 3500);
+    const res = await fetchWithTimeout(API + "?select=*&order=id.desc", { headers: HEADERS }, 4000);
     if (!res.ok) return;
     const data = await res.json();
     if (Array.isArray(data) && data.length) {
+      const oldWeights = new Map(movies.map((m) => [m.id, m._randWeight]));
+      data.forEach((m) => {
+        m._randWeight = oldWeights.has(m.id) ? oldWeights.get(m.id) : Math.random();
+      });
       movies = data;
-      if (typeof saveLocalCache === "function") saveLocalCache(movies);
+      await preloadAllPosters(movies, 1200);
+      saveLocalCache(movies);
       if (typeof updateHero === "function") updateHero();
       if (typeof startHeroSlider === "function") startHeroSlider();
       render();
     }
-  } catch (e) {
-    console.warn("Supabase недоступен, работаем из локального кэша:", e);
-  }
+  } catch (e) {}
 }
 
 function createMovieCard(m) {
@@ -66,15 +113,25 @@ function createMovieCard(m) {
   body.append(titleEl, metaEl);
   card.append(posterWrap, body);
 
-  img.src = typeof fallbackPoster === "function" ? fallbackPoster(m) : "";
-  if (typeof getPoster === "function") {
-    getPoster(m).then((url) => {
-      if (url) img.src = url;
-    });
+  const sessionKey = (m.title || "") + "_" + (m.year || "");
+  if (typeof posters !== "undefined" && posters.has(sessionKey)) {
+    img.src = posters.get(sessionKey);
+  } else {
+    img.src = typeof fallbackPoster === "function" ? fallbackPoster(m) : "";
+    if (typeof getPoster === "function") {
+      const prevState = m._hasRealPoster;
+      getPoster(m).then((url) => {
+        if (url && img.src !== url) img.src = url;
+        if (m._hasRealPoster !== prevState) scheduleSmoothSort();
+      });
+    }
   }
+
   img.onerror = () => {
     img.onerror = null;
+    m._hasRealPoster = false;
     if (typeof fallbackPoster === "function") img.src = fallbackPoster(m);
+    scheduleSmoothSort();
   };
 
   return card;
@@ -90,7 +147,10 @@ function render() {
   container.className = "";
 
   if (q !== "" || g !== "all") {
-    const filtered = movies.filter((m) => (m.title || "").toLowerCase().includes(q) && (g === "all" || m.genre === g));
+    const filtered = sortMoviesStable(
+      movies.filter((m) => (m.title || "").toLowerCase().includes(q) && (g === "all" || m.genre === g))
+    );
+
     const header = document.createElement("div");
     header.className = "section-header";
 
@@ -121,8 +181,10 @@ function render() {
   }
 
   GENRE_LIST.forEach((genreName) => {
-    const genreMovies = movies.filter((m) => m.genre === genreName);
-    if (!genreMovies.length) return;
+    const rawGenreMovies = movies.filter((m) => m.genre === genreName);
+    if (!rawGenreMovies.length) return;
+
+    const genreMovies = sortMoviesStable(rawGenreMovies);
 
     const section = document.createElement("section");
     section.className = "genre-section";

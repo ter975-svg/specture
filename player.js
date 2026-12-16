@@ -8,10 +8,16 @@ function formatTime(sec) {
   return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
 }
 
+function isDirectVideoUrl(url) {
+  if (!url || typeof url !== "string" || !url.startsWith("http")) return false;
+  if (/(youtube\.com|youtu\.be|vk\.com|rutube\.ru|kinopoisk\.ru)/i.test(url)) return false;
+  return true;
+}
+
 function buildCustomPlayer(container, src) {
   container.innerHTML =
     '<div class="sp-player" id="spPlayer">' +
-      '<video id="spVideo" playsinline preload="metadata" src="' + src + '"></video>' +
+      '<video id="spVideo" playsinline preload="metadata" referrerpolicy="no-referrer"></video>' +
       '<button class="sp-big-play" id="spBigPlay" aria-label="Смотреть">▶</button>' +
       '<div class="sp-controls">' +
         '<div class="sp-timeline" id="spTimeline"><div class="sp-progress" id="spProgress"></div></div>' +
@@ -46,6 +52,33 @@ function buildCustomPlayer(container, src) {
   const volSlider = document.getElementById("spVol");
   const speedSlider = document.getElementById("spSpeedSlider");
   const speedVal = document.getElementById("spSpeedVal");
+
+  const fallbacks = Array.isArray(HD_FILMS) ? HD_FILMS : [];
+  const queue = [];
+  if (isDirectVideoUrl(src)) queue.push(src);
+  fallbacks.forEach((f) => {
+    if (!queue.includes(f)) queue.push(f);
+  });
+
+  let attemptIndex = 0;
+
+  function loadNextSource() {
+    if (attemptIndex >= queue.length) {
+      timeEl.textContent = "Поток недоступен";
+      bigPlay.style.display = "none";
+      return;
+    }
+    vid.src = queue[attemptIndex];
+    attemptIndex++;
+    vid.load();
+    vid.play().catch(() => {});
+  }
+
+  vid.onerror = () => {
+    loadNextSource();
+  };
+
+  loadNextSource();
 
   const togglePlay = () => (vid.paused ? vid.play().catch(() => {}) : vid.pause());
 
@@ -93,5 +126,4 @@ function buildCustomPlayer(container, src) {
   vid.onclick = togglePlay;
   playBtn.onclick = togglePlay;
   bigPlay.onclick = togglePlay;
-  vid.play().catch(() => {});
 }

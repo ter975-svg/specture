@@ -1,3 +1,24 @@
+function openPlayer(movie) {
+  if (!movie) return;
+  const modal = $("playerModal");
+  const wrap = $("playerWrap");
+  if (!modal || !wrap) return;
+
+  const titleEl = $("playerTitle") || $("modalTitle") || modal.querySelector("h2, h3, .modal-title, .player-title");
+  const metaEl = $("playerMeta") || $("modalMeta") || modal.querySelector(".player-meta, .modal-meta");
+  const descEl = $("playerDesc") || $("modalDesc") || modal.querySelector(".player-desc, .modal-desc, p");
+
+  if (titleEl) titleEl.textContent = movie.title || "Без названия";
+  if (metaEl) metaEl.textContent = [movie.year, movie.genre, movie.rating ? "★ " + movie.rating : ""].filter(Boolean).join(" • ");
+  if (descEl) descEl.textContent = movie.desc || "";
+
+  const videoUrl = movie.video && movie.video.startsWith("http") ? movie.video : HD_FILMS[0];
+  if (typeof buildCustomPlayer === "function") {
+    buildCustomPlayer(wrap, videoUrl);
+  }
+  modal.classList.add("active");
+}
+
 function closeModals() {
   const vid = document.getElementById("spVideo");
   if (vid) {
@@ -15,7 +36,7 @@ function closeModals() {
 
 function handleGlobalKeydown(e) {
   if (e.key === "Escape") return closeModals();
-  if (Array.of("INPUT", "TEXTAREA", "SELECT").includes(document.activeElement.tagName)) return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
   const vid = document.getElementById("spVideo");
   if (!vid || !$("playerModal") || !$("playerModal").classList.contains("active")) return;
   if (e.code === "Space") { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
@@ -27,11 +48,15 @@ function handleGlobalKeydown(e) {
 
 document.addEventListener("DOMContentLoaded", () => {
   const form = $("addMovieForm");
-  if (form) form.addEventListener("submit", handleAddMovieSubmit);
+  if (form && typeof handleAddMovieSubmit === "function") {
+    form.addEventListener("submit", handleAddMovieSubmit);
+  }
 
   const archiveBtn = $("archiveSearchBtn") || document.querySelector(".archive-search-row button");
-  if (archiveBtn) archiveBtn.onclick = handleArchiveSearch;
-  if ($("archiveQuery")) {
+  if (archiveBtn && typeof handleArchiveSearch === "function") {
+    archiveBtn.onclick = handleArchiveSearch;
+  }
+  if ($("archiveQuery") && typeof handleArchiveSearch === "function") {
     $("archiveQuery").addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); handleArchiveSearch(); }
     });
@@ -46,9 +71,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   if ($("openAddModalBtn")) $("openAddModalBtn").onclick = () => $("addModal").classList.add("active");
-  if ($("heroWatchBtn")) $("heroWatchBtn").onclick = () => openPlayer(featured || movies.at(0));
+  if ($("heroWatchBtn")) $("heroWatchBtn").onclick = () => openPlayer(featured || movies[0]);
   document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeModals));
-  Array.of($("playerModal"), $("addModal")).forEach((m) => {
+  [$("playerModal"), $("addModal")].forEach((m) => {
     if (m) m.onclick = (e) => e.target === m && closeModals();
   });
 

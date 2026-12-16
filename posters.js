@@ -1,18 +1,70 @@
 const posters = new Map();
 
-try {
-  Object.keys(localStorage).forEach((key) => {
-    if (key.startsWith("specture_posters")) {
-      localStorage.removeItem(key);
-    }
-  });
-} catch (e) {}
-
 const GENRE_THEMES = {
-  "Фантастика": { top: "#0f172a", bottom: "#08080a", accent: "#d4af37", glow: "rgba(56, 189, 248, 0.22)" },
-  "Боевик": { top: "#1f120e", bottom: "#08080a", accent: "#d4af37", glow: "rgba(249, 115, 22, 0.22)" },
-  "Драма": { top: "#1c1710", bottom: "#08080a", accent: "#d4af37", glow: "rgba(212, 175, 55, 0.26)" },
-  "Анимация": { top: "#0d1f1a", bottom: "#08080a", accent: "#d4af37", glow: "rgba(52, 211, 153, 0.22)" }
+  "Фантастика": { top: "#0f172a", bottom: "#08080a", glow: "rgba(56, 189, 248, 0.22)" },
+  "Боевик": { top: "#1f120e", bottom: "#08080a", glow: "rgba(249, 115, 22, 0.22)" },
+  "Драма": { top: "#1c1710", bottom: "#08080a", glow: "rgba(212, 175, 55, 0.26)" },
+  "Анимация": { top: "#0d1f1a", bottom: "#08080a", glow: "rgba(52, 211, 153, 0.22)" }
+};
+
+const EXTRA_EN_TITLES = {
+  "Оппенгеймер": "Oppenheimer",
+  "Рататуй": "Ratatouille",
+  "Головоломка": "Inside Out",
+  "Головоломка 2": "Inside Out 2",
+  "Интерстеллар": "Interstellar",
+  "Начало": "Inception",
+  "Тёмный рыцарь": "The Dark Knight",
+  "Темный рыцарь": "The Dark Knight",
+  "Бегущий по лезвию 2049": "Blade Runner 2049",
+  "Побег из Шоушенка": "The Shawshank Redemption",
+  "Унесённые призраками": "Spirited Away",
+  "Унесенные призраками": "Spirited Away",
+  "Дюна": "Dune",
+  "Дюна: Часть вторая": "Dune: Part Two",
+  "Джон Уик": "John Wick",
+  "Зелёная миля": "The Green Mile",
+  "Зеленая миля": "The Green Mile",
+  "Человек-паук: Через вселенные": "Spider-Man: Into the Spider-Verse",
+  "Человек-паук: Паутина вселенных": "Spider-Man: Across the Spider-Verse",
+  "Бойцовский клуб": "Fight Club",
+  "Матрица": "The Matrix",
+  "Форрест Гамп": "Forrest Gump",
+  "Крёстный отец": "The Godfather",
+  "Крестный отец": "The Godfather",
+  "Криминальное чтиво": "Pulp Fiction",
+  "Властелин колец: Братство Кольца": "The Lord of the Rings: The Fellowship of the Ring",
+  "Гладиатор": "Gladiator",
+  "Титаник": "Titanic",
+  "Аватар": "Avatar",
+  "Аватар: Путь воды": "Avatar: The Way of Water",
+  "Джокер": "Joker",
+  "Паразиты": "Parasite",
+  "Довод": "Tenet",
+  "Престиж": "The Prestige",
+  "Отступники": "The Departed",
+  "Волк с Уолл-стрит": "The Wolf of Wall Street",
+  "Остров проклятых": "Shutter Island",
+  "Мстители: Финал": "Avengers: Endgame",
+  "Мстители: Война бесконечности": "Avengers: Infinity War",
+  "ВАЛЛ-И": "WALL-E",
+  "Тайна Коко": "Coco",
+  "Зверополис": "Zootopia",
+  "Холодное сердце": "Frozen",
+  "Шрек": "Shrek",
+  "Король Лев": "The Lion King",
+  "Леон": "Leon: The Professional",
+  "1+1": "The Intouchables",
+  "Джентльмены": "The Gentlemen",
+  "Большой куш": "Snatch",
+  "Карты, деньги, два ствола": "Lock, Stock and Two Smoking Barrels",
+  "Безумный Макс: Дорога ярости": "Mad Max: Fury Road",
+  "Терминатор 2: Судный день": "Terminator 2: Judgment Day",
+  "Чужой": "Alien",
+  "Назад в будущее": "Back to the Future",
+  "Звёздные войны": "Star Wars",
+  "Гарри Поттер и философский камень": "Harry Potter and the Sorcerer's Stone",
+  "Пираты Карибского моря: Проклятие Чёрной жемчужины": "Pirates of the Caribbean: The Curse of the Black Pearl"
 };
 
 function drawRoundedBox(ctx, x, y, w, h, r) {
@@ -66,7 +118,7 @@ function fallbackPoster(movieOrTitle) {
   ctx.fillStyle = "#f3f4f6";
   ctx.font = "bold 64px sans-serif";
   const words = title.split(" ");
-  const lines = new Array();
+  const lines = [];
   let line = "";
   for (const w of words) {
     const test = (line + " " + w).trim();
@@ -100,39 +152,94 @@ function fallbackPoster(movieOrTitle) {
   return c.toDataURL("image/png");
 }
 
-async function getPoster(movie) {
-  if (movie.poster && movie.poster.startsWith("http") && movie.poster.length > 28 && !movie.poster.includes("placehold.co")) {
-    return movie.poster;
-  }
+function persistPosterToSupabase(movie, url) {
+  if (!movie || !movie.id || movie.id > 1e12 || !url || !url.startsWith("http")) return;
+  if (movie.poster === url) return;
+  movie.poster = url;
+  fetch(API + "?id=eq." + movie.id, {
+    method: "PATCH",
+    headers: HEADERS,
+    body: JSON.stringify({ poster: url })
+  }).catch(() => {});
+}
 
-  const sessionKey = movie.title + "_" + (movie.year || "");
+function getKnownEnglishTitle(title) {
+  const cleanKey = String(title || "").trim();
+  if (EXTRA_EN_TITLES[cleanKey]) return EXTRA_EN_TITLES[cleanKey];
+  if (typeof WIKI_MAP !== "undefined" && WIKI_MAP[cleanKey]) {
+    return WIKI_MAP[cleanKey].replace(/\s*\(.*?\)/g, "").trim();
+  }
+  return null;
+}
+
+async function getPoster(movie) {
+  const sessionKey = (movie.title || "") + "_" + (movie.year || "");
   if (posters.has(sessionKey)) return posters.get(sessionKey);
 
-  const knownEn = typeof WIKI_MAP !== "undefined" && WIKI_MAP[movie.title]
-    ? WIKI_MAP[movie.title].replace(/\s*\(.*?\)/g, "").trim()
-    : null;
+  // 1. Проверяем прямую ссылку из базы, только если это НЕ старый мусор из Википедии
+  const isTrustedDirect = movie.poster &&
+    movie.poster.startsWith("http") &&
+    movie.poster.length > 28 &&
+    !movie.poster.includes("placehold.co") &&
+    !movie.poster.includes("wikimedia.org") &&
+    !movie.poster.includes("wikipedia.org");
 
-  let foundUrl = knownEn ? await searchImdbPoster(knownEn, movie.year) : null;
-  if (!foundUrl) foundUrl = await searchImdbPoster(movie.title, movie.year);
-  if (!foundUrl && knownEn) foundUrl = await searchItunesMovie(knownEn, movie.year);
-  if (!foundUrl) foundUrl = await searchItunesMovie(movie.title, movie.year);
-
-  if (!foundUrl) {
-    const wikiMeta = await findMovieMetadataOnWiki(movie);
-    if (wikiMeta) {
-      if (wikiMeta.enTitle) {
-        foundUrl = await searchImdbPoster(wikiMeta.enTitle, movie.year);
-        if (!foundUrl) foundUrl = await searchItunesMovie(wikiMeta.enTitle, movie.year);
-      }
-      if (!foundUrl && wikiMeta.wikiImage) {
-        foundUrl = wikiMeta.wikiImage;
-      }
+  if (isTrustedDirect) {
+    const validDirect = await verifyImageDimensions(movie.poster);
+    if (validDirect) {
+      movie._hasRealPoster = true;
+      posters.set(sessionKey, validDirect);
+      return validDirect;
     }
   }
 
-  const result = foundUrl || fallbackPoster(movie);
-  posters.set(sessionKey, result);
-  return result;
+  // 2. Мгновенный проверенный кэш
+  if (verifiedPosterCache[sessionKey]) {
+    movie._hasRealPoster = true;
+    posters.set(sessionKey, verifiedPosterCache[sessionKey]);
+    return verifiedPosterCache[sessionKey];
+  }
+
+  // 3. Параллельный поиск по официальным базам (IMDb + iTunes)
+  const knownEn = getKnownEnglishTitle(movie.title);
+  const queries = [];
+  if (knownEn) {
+    queries.push(searchImdbPoster(knownEn, movie.year));
+    queries.push(searchItunesMovie(knownEn, movie.year));
+  }
+  queries.push(searchImdbPoster(movie.title, movie.year));
+  queries.push(searchItunesMovie(movie.title, movie.year));
+
+  let foundUrl = null;
+  try {
+    foundUrl = await Promise.any(
+      queries.map((p) => p.then((u) => verifyImageDimensions(u)).then((valid) => (valid ? valid : Promise.reject())))
+    );
+  } catch (e) {}
+
+  // 4. Резервный перевод названия через Википедию -> строгий поиск постера в IMDb/iTunes
+  if (!foundUrl && !knownEn) {
+    const wikiEn = await findWikiEnTitle(movie);
+    if (wikiEn) {
+      try {
+        foundUrl = await Promise.any([
+          searchImdbPoster(wikiEn, movie.year).then((u) => verifyImageDimensions(u)).then((v) => (v ? v : Promise.reject())),
+          searchItunesMovie(wikiEn, movie.year).then((u) => verifyImageDimensions(u)).then((v) => (v ? v : Promise.reject()))
+        ]);
+      } catch (e) {}
+    }
+  }
+
+  if (foundUrl) {
+    movie._hasRealPoster = true;
+    saveVerifiedPoster(sessionKey, foundUrl);
+    persistPosterToSupabase(movie, foundUrl);
+    posters.set(sessionKey, foundUrl);
+    return foundUrl;
+  }
+
+  movie._hasRealPoster = false;
+  const fb = fallbackPoster(movie);
+  posters.set(sessionKey, fb);
+  return fb;
 }
-
-

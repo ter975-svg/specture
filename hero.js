@@ -20,42 +20,71 @@ function saveLocalCache(list) {
 }
 
 function updateHero(specificMovie = null) {
-  if (!movies.length) return;
+  if (!movies || !movies.length) return;
+
+  const pool = movies.filter((m) => m._hasRealPoster === true);
+  const sourceList = pool.length ? pool : movies;
+
   if (specificMovie) {
     featured = specificMovie;
-  } else if (movies.length === 1) {
-    featured = movies.at(0);
+  } else if (sourceList.length === 1) {
+    featured = sourceList[0];
   } else {
     let next;
+    let guard = 0;
     do {
-      next = movies.at(Math.floor(Math.random() * movies.length));
-    } while (featured && next.id === featured.id);
+      next = sourceList[Math.floor(Math.random() * sourceList.length)];
+      guard++;
+    } while (featured && next.id === featured.id && guard < 10);
     featured = next;
   }
 
   const activeId = featured.id;
+  const heroSection = $("heroSection") || document.querySelector(".hero");
   const content = document.querySelector(".hero-content");
-  const backdrop = $("heroBackdrop");
+  const backdrop = $("heroBackdrop") || (heroSection && heroSection.querySelector(".hero-backdrop"));
+  const metaEl = $("heroMeta") || (heroSection && heroSection.querySelector(".hero-badge"));
+  const titleEl = $("heroTitle") || (heroSection && heroSection.querySelector("h1"));
+  const descEl = $("heroDesc") || (heroSection && heroSection.querySelector("p"));
+  const watchBtn = $("heroWatchBtn");
 
-  if (content) content.classList.add("fading");
-  if (backdrop) backdrop.style.opacity = "0";
-
-  setTimeout(() => {
+  const applyHeroData = () => {
     if (!featured || featured.id !== activeId) return;
-    if ($("heroMeta")) $("heroMeta").textContent = "Рекомендуем • " + (featured.year || "") + " • " + (featured.genre || "");
-    if ($("heroTitle")) $("heroTitle").textContent = featured.title || "SPECTURE";
-    if ($("heroDesc")) $("heroDesc").textContent = featured.desc || "";
+    if (heroSection) heroSection.classList.remove("is-loading");
+    if (watchBtn) watchBtn.disabled = false;
+    if (metaEl) metaEl.textContent = "Рекомендуем • " + (featured.year || "") + " • " + (featured.genre || "");
+    if (titleEl) titleEl.textContent = featured.title || "Фильм дня";
+    if (descEl) descEl.textContent = featured.desc || "";
     if (content) content.classList.remove("fading");
 
-    if (typeof getPoster === "function" && backdrop) {
-      getPoster(featured).then((url) => {
-        if (featured && featured.id === activeId) {
-          backdrop.style.backgroundImage = 'url("' + url + '")';
-          backdrop.style.opacity = "";
-        }
-      });
+    if (backdrop) {
+      const sessionKey = (featured.id || "") + "_" + (featured.title || "") + "_" + (featured.year || "");
+      if (typeof posters !== "undefined" && posters.has(sessionKey)) {
+        backdrop.style.backgroundImage = 'url("' + posters.get(sessionKey) + '")';
+        return;
+      }
+
+      if (typeof fallbackPoster === "function") {
+        backdrop.style.backgroundImage = 'url("' + fallbackPoster(featured) + '")';
+      }
+
+      if (typeof getPoster === "function") {
+        getPoster(featured).then((url) => {
+          if (featured && featured.id === activeId && url) {
+            backdrop.style.backgroundImage = 'url("' + url + '")';
+          }
+        });
+      }
     }
-  }, 250);
+  };
+
+  const isCurrentlyLoading = heroSection && heroSection.classList.contains("is-loading");
+  if (content && !isCurrentlyLoading) {
+    content.classList.add("fading");
+    setTimeout(applyHeroData, 220);
+  } else {
+    applyHeroData();
+  }
 }
 
 function startHeroSlider() {
@@ -63,9 +92,9 @@ function startHeroSlider() {
   heroTimer = setInterval(() => {
     const pModal = $("playerModal");
     const aModal = $("addModal");
-    const isModalOpen = (pModal && pModal.classList.contains("active")) || (aModal && aModal.classList.contains("active"));
-    if (!isModalOpen && movies.length > 1) updateHero();
-  }, 7000);
+    if ((pModal && pModal.classList.contains("active")) || (aModal && aModal.classList.contains("active"))) return;
+    updateHero();
+  }, 9000);
 }
 
 function toEmbed(url) {

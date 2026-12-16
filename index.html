@@ -8,17 +8,15 @@
   <link rel="stylesheet" href="catalog.css" />
   <link rel="stylesheet" href="player.css" />
 </head>
-
 <body>
-
   <header>
     <div class="header-left">
       <button class="btn btn-outline" id="openAddModalBtn">+ Добавить фильм</button>
     </div>
     <a href="#" class="logo">SPECTURE</a>
     <div class="controls">
-      <input type="text" id="searchInput" placeholder="Поиск фильма..." autocomplete="off" />
-      <select id="genreFilter" aria-label="Фильтр по жанру">
+      <input type="text" id="searchInput" placeholder="Поиск фильмов..." />
+      <select id="genreFilter">
         <option value="all">Все жанры</option>
         <option value="Фантастика">Фантастика</option>
         <option value="Боевик">Боевик</option>
@@ -28,102 +26,71 @@
     </div>
   </header>
 
-  <section class="hero" id="heroSection">
+  <section class="hero is-loading" id="heroSection">
     <div class="hero-backdrop" id="heroBackdrop"></div>
     <div class="hero-overlay"></div>
     <div class="hero-content">
-      <span class="hero-badge" id="heroMeta">Выбор редакции</span>
-      <h1 id="heroTitle">Загрузка...</h1>
-      <p id="heroDesc"></p>
-      <div class="hero-actions">
-        <button class="btn btn-primary" id="heroWatchBtn">▶ Смотреть сейчас</button>
-      </div>
+      <span class="hero-badge" id="heroMeta">Подбираем лучшее</span>
+      <h1 id="heroTitle"><span class="hero-loader-text">Загрузка...</span></h1>
+      <p id="heroDesc">Готовим персональную подборку фильмов и обложек в высоком качестве</p>
+      <button class="btn btn-primary" id="heroWatchBtn" disabled>▶ Смотреть сейчас</button>
     </div>
   </section>
 
-  <main>
-    <div class="section-header">
-      <h2 class="section-title">Каталог фильмов</h2>
-      <span class="movies-count" id="moviesCount"></span>
-    </div>
-    <div class="grid" id="moviesGrid"></div>
-  </main>
+  <main id="catalogContainer"></main>
 
-  <div class="modal" id="playerModal" role="dialog" aria-modal="true">
-    <div class="modal-box">
+  <div class="modal" id="playerModal">
+    <div class="modal-dialog player-dialog">
       <div class="modal-header">
-        <h3 id="modalTitle">Название фильма</h3>
-        <button class="close-btn" data-close="playerModal" aria-label="Закрыть">&times;</button>
+        <div>
+          <h3 id="playerTitle">Название фильма</h3>
+          <div class="player-meta" id="playerMeta"></div>
+        </div>
+        <button class="modal-close" data-close>×</button>
       </div>
-      <div class="player-wrap" id="playerWrap"></div>
-      <div class="modal-desc" id="modalDesc"></div>
+      <div id="playerWrap"></div>
+      <p class="player-desc" id="playerDesc"></p>
     </div>
   </div>
 
-  <div class="modal" id="addModal" role="dialog" aria-modal="true">
-    <div class="modal-box modal-form-box">
+  <div class="modal" id="addModal">
+    <div class="modal-dialog">
       <div class="modal-header">
         <h3>Поиск и добавление фильма</h3>
-        <button class="close-btn" data-close="addModal" aria-label="Закрыть">&times;</button>
+        <button class="modal-close" data-close>×</button>
       </div>
 
-      <div class="archive-search-box">
-        <div class="archive-search-row">
-          <input type="text" id="archiveQuery" placeholder="Поиск в открытом архиве (напр. Charlie Chaplin)..." autocomplete="off" />
-          <button type="button" class="btn btn-outline" id="archiveSearchBtn">Найти</button>
-        </div>
-        <div class="archive-results" id="archiveResults"></div>
+      <div class="archive-search-row">
+        <input type="text" id="archiveQuery" placeholder="Название фильма для автопоиска..." />
+        <button type="button" class="btn btn-outline" id="archiveSearchBtn">Найти</button>
       </div>
+      <div id="archiveResults"></div>
 
-      <form id="addMovieForm" class="movie-form">
-        <label>
-          Название фильма *
-          <input type="text" id="newTitle" required maxlength="100" placeholder="Заполнится само или введите вручную" />
-        </label>
-        <div class="form-row">
-          <label>
-            Год выхода *
-            <input type="number" id="newYear" required min="1900" max="2035" value="2025" />
-          </label>
-          <label>
-            Жанр *
-            <select id="newGenre">
-              <option value="Фантастика">Фантастика</option>
-              <option value="Боевик">Боевик</option>
-              <option value="Драма">Драма</option>
-              <option value="Анимация">Анимация</option>
-            </select>
-          </label>
-          <label>
-            Рейтинг *
-            <input type="number" id="newRating" required step="0.1" min="1" max="10" value="8.5" />
-          </label>
-        </div>
-        <label>
-          Ссылка на постер (необязательно)
-          <input type="url" id="newPoster" placeholder="https://..." />
-        </label>
-        <label>
-          Прямая ссылка на видео (.mp4) *
-          <input type="url" id="newVideo" required placeholder="Подставится автоматически из архива или вставьте свою" />
-        </label>
-        <label>
-          Описание
-          <textarea id="newDesc" rows="3" maxlength="500" placeholder="Краткий сюжет фильма..."></textarea>
-        </label>
+      <form id="addMovieForm">
+        <input type="text" id="newTitle" placeholder="Название фильма *" required />
+        <input type="number" id="newYear" value="2025" placeholder="Год выхода *" required />
+        <select id="newGenre" required>
+          <option value="Фантастика">Фантастика</option>
+          <option value="Боевик">Боевик</option>
+          <option value="Драма">Драма</option>
+          <option value="Анимация">Анимация</option>
+        </select>
+        <input type="number" id="newRating" step="0.1" min="0" max="10" value="8.5" placeholder="Рейтинг *" required />
+        <input type="text" id="newPoster" placeholder="Ссылка на постер (необязательно)" />
+        <input type="text" id="newVideo" placeholder="Прямая ссылка на видео (.mp4) *" required />
+        <textarea id="newDesc" rows="3" placeholder="Описание"></textarea>
         <button type="submit" class="btn btn-primary full-width">Сохранить в каталог</button>
       </form>
     </div>
   </div>
 
-<script src="config.js"></script>
-<script src="posters.js"></script>
-<script src="poster-api.js"></script>
-<script src="hero.js"></script>
-<script src="player.js"></script>
-<script src="catalog.js"></script>
-<script src="archive.js"></script>
-<script src="app.js"></script>
+  <script src="config.js"></script>
+  <script src="poster-api.js"></script>
+  <script src="posters.js"></script>
+  <script src="hero.js"></script>
+  <script src="player.js"></script>
+  <script src="catalog.js"></script>
+  <script src="archive.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
-

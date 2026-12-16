@@ -1,29 +1,135 @@
+const VERIFIED_POSTERS_KEY = "specture_verified_posters_v8";
+
+try {
+  [
+    "specture_posters",
+    "specture_verified_posters_v1",
+    "specture_verified_posters_v2",
+    "specture_verified_posters_v3",
+    "specture_verified_posters_v4",
+    "specture_verified_posters_v5",
+    "specture_verified_posters_v6",
+    "specture_verified_posters_v7"
+  ].forEach((oldKey) => localStorage.removeItem(oldKey));
+} catch (e) {}
+
+const verifiedPosterCache = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(VERIFIED_POSTERS_KEY) || "{}");
+  } catch (e) {
+    return {};
+  }
+})();
+
+function saveVerifiedPoster(key, url) {
+  verifiedPosterCache[key] = url;
+  try {
+    localStorage.setItem(VERIFIED_POSTERS_KEY, JSON.stringify(verifiedPosterCache));
+  } catch (e) {}
+}
+
 function normalizeTitle(str) {
   return String(str || "")
     .toLowerCase()
     .replace(/ё/g, "е")
+    .replace(/\([^)]*\)/g, " ")
     .replace(/[^a-z0-9а-я\s]/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-function isTitleMatch(candidate, target) {
+function isStrictTitleMatch(candidate, target) {
   const c = normalizeTitle(candidate);
   const t = normalizeTitle(target);
   if (!c || !t) return false;
-  if (c === t || c.includes(t) || t.includes(c)) return true;
+  if (c === t) return true;
 
-  const tWords = t.split(" ").filter((w) => w.length > 2);
-  if (!tWords.length) return c === t;
-  const matched = tWords.filter((w) => c.includes(w));
-  return matched.length >= Math.ceil(tWords.length * 0.7);
+  const mainPart = normalizeTitle(String(candidate || "").split(":")[0]);
+  if (mainPart === t) return true;
+
+  const tWords = t.split(" ").filter(Boolean);
+  const cWords = c.split(" ").filter(Boolean);
+  if (tWords.length !== cWords.length) return false;
+  return tWords.every((w, i) => w === cWords[i]);
 }
 
-function isYearClose(itemYear, targetYear) {
+function isStrictYearMatch(itemYear, targetYear) {
   const y1 = Number(itemYear);
   const y2 = Number(targetYear);
-  if (!y1 || !y2) return false;
-  return Array.of(0, 1).includes(Math.abs(y1 - y2));
+  if (!y1 || y1 < 1900) return false;
+  if (!y2) return true;
+  return Math.abs(y1 - y2) <= 1;
+}
+
+function verifyImageDimensions(url) {
+  return new Promise((resolve) => {
+    if (!url || !url.startsWith("http")) return resolve(null);
+    if (/(dish|food|salad|recipe|physicist|portrait|wikipedia|wikimedia)/i.test(url)) {
+      return resolve(null);
+    }
+
+    const probe = new Image();
+    const timer = setTimeout(() => {
+      probe.src = "";
+      resolve(null);
+    }, 3000);
+
+    probe.onload = () => {
+      clearTimeout(timer);
+      const w = probe.naturalWidth || 0;
+      const h = probe.naturalHeight || 0;
+      const ratio = w ? h / w : 0;
+      if (w >= 200 && h >= 300 && ratio >= 1.25 && ratio <= 1.8) {
+        resolve(url);
+      } else {
+        resolve(null);
+      }
+    };
+    probe.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
+    probe.src = url;
+  });
+}
+
+function fetchImdbJsonp(cleanQuery, timeoutMs = 3500) {
+  return new Promise((resolve) => {
+    const slug = cleanQuery.replace(/\s+/g, "_");
+    const cbName = "imdb$" + slug.replace(/[^a-z0-9_]/gi, "_");
+    const firstChar = /^[a-z0-9]/.test(slug) ? slug.charAt(0) : "x";
+    const host = ["sg", "media-imdb", "com"].join(".");
+    const url = "https://" + host + "/suggests/" + firstChar + "/" + encodeURIComponent(slug) + ".json";
+
+    const script = document.createElement("script");
+    let done = false;
+
+    const cleanup = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
+
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve(null);
+    }, timeoutMs);
+
+    window[cbName] = (data) => {
+      cleanup();
+      resolve(data);
+    };
+
+    script.onerror = () => {
+      cleanup();
+      resolve(null);
+    };
+
+    script.src = url;
+    document.head.appendChild(script);
+  });
 }
 
 async function searchImdbPoster(title, year) {
@@ -31,99 +137,29 @@ async function searchImdbPoster(title, year) {
   const clean = normalizeTitle(title);
   if (!clean) return null;
 
-  const firstChar = /^[a-z0-9]/.test(clean) ? clean.charAt(0) : "x";
-  const host = Array.of("v3", "sg", "media-imdb", "com").join(".");
-  const query = encodeURIComponent(title);
-  const url = "https://" + host + "/suggestion/" + firstChar + "/" + query + ".json";
+  const data = await fetchImdbJsonp(clean, 3500);
+  if (!data || !Array.isArray(data.d)) return null;
 
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const rawList = data.d || new Array();
+  const candidates = data.d.filter((item) => {
+    const isFilm = item.q === "feature" || item.q === "TV movie" || item.qid === "movie" || item.qid === "tvMovie";
+    const imgUrl = Array.isArray(item.i) ? item.i[0] : (item.i && item.i.imageUrl);
+    return isFilm && imgUrl && isStrictTitleMatch(item.l, title) && isStrictYearMatch(item.y, year);
+  });
+  if (!candidates.length) return null;
 
-    const candidates = rawList.filter((item) => {
-      const isFilm = item.qid === "movie" || item.qid === "tvMovie" || item.q === "feature";
-      return isFilm && item.i && item.i.imageUrl && isTitleMatch(item.l, title);
-    });
-    if (!candidates.length) return null;
-
-    const exact = year ? candidates.find((item) => isYearClose(item.y, year)) : candidates.at(0);
-    if (exact && exact.i && exact.i.imageUrl) {
-      return exact.i.imageUrl.replace(/\._V1_.*\./, "._V1_FMjpg_UX1000_.");
-    }
-  } catch (e) {}
-  return null;
+  const exactYear = year ? candidates.find((item) => Number(item.y) === Number(year)) : null;
+  const chosen = exactYear || candidates[0];
+  const rawImg = Array.isArray(chosen.i) ? chosen.i[0] : chosen.i.imageUrl;
+  return rawImg.replace(/\._V1_.*\./, "._V1_FMjpg_UX1000_.");
 }
 
+// Совместимость для archive.js
 async function searchItunesMovie(title, year) {
-  if (!title) return null;
-  const host = Array.of("itunes", "apple", "com").join(".");
-  const term = encodeURIComponent(title);
-  const countries = Array.of("ru", "us", "gb");
-
-  for (const country of countries) {
-    const url = "https://" + host + "/search?term=" + term + "&media=movie&entity=movie&country=" + country + "&limit=10";
-    try {
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const data = await res.json();
-      const rawResults = data.results || new Array();
-
-      const results = rawResults.filter(
-        (r) => r.kind === "feature-movie" && r.artworkUrl100 && isTitleMatch(r.trackName, title)
-      );
-      if (!results.length) continue;
-
-      const match = year
-        ? results.find((r) => r.releaseDate && isYearClose(r.releaseDate.slice(0, 4), year))
-        : results.at(0);
-
-      if (match && match.artworkUrl100) {
-        return match.artworkUrl100.replace(/\/\d+x\d+bb\./, "/1200x1800bb.");
-      }
-    } catch (e) {}
-  }
-  return null;
+  return await searchImdbPoster(title, year);
 }
 
-async function findMovieMetadataOnWiki(movie) {
-  const ruHost = Array.of("ru", "wikipedia", "org").join(".");
-  const typeWord = movie.genre === "Анимация" ? "мультфильм" : "фильм";
-  const query = encodeURIComponent('"' + movie.title + '" ' + typeWord + (movie.year ? " " + movie.year : ""));
-  const apiUrl = "https://" + ruHost + "/w/api.php?action=query&generator=search&gsrsearch=" + query +
-    "&gsrlimit=5&prop=pageimages|langlinks|description&piprop=original|thumbnail&pithumbsize=1200&lllang=en&format=json&origin=*";
-
-  try {
-    const res = await fetch(apiUrl);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const pages = data.query && data.query.pages ? Object.values(data.query.pages) : new Array();
-    if (!pages.length) return null;
-
-    pages.sort((a, b) => (a.index || 99) - (b.index || 99));
-    const filmPattern = /(фильм|мультфильм|аниме|кинокартина|боевик|триллер|комедия|драма|фантастика)/i;
-    const validPage = pages.find(
-      (p) => filmPattern.test((p.description || "") + " " + (p.title || "")) && isTitleMatch(p.title.replace(/\s*\(.*?\)/g, ""), movie.title)
-    );
-    if (!validPage) return null;
-
-    const enLink = validPage.langlinks && validPage.langlinks.at(0);
-    const rawEnTitle = enLink ? (enLink["*"] || enLink.title || "") : "";
-    const cleanEnTitle = rawEnTitle.replace(/\s*\([^)]*\)/g, "").trim();
-
-    let validWikiImg = null;
-    const imgObj = validPage.original || validPage.thumbnail;
-    if (imgObj && imgObj.source) {
-      const isPosterFile = /(poster|cover|постер|обложка|theatrical)/i.test(imgObj.source);
-      const isPortrait = imgObj.width && imgObj.height && imgObj.height > imgObj.width * 1.15;
-      if (isPosterFile && isPortrait) {
-        validWikiImg = imgObj.source.replace(/\/\d+px-/, "/1200px-");
-      }
-    }
-
-    return { enTitle: cleanEnTitle, wikiImage: validWikiImg };
-  } catch (e) {}
+// Полностью отключили заблокированную Википедию
+async function findWikiEnTitle() {
   return null;
 }
 
