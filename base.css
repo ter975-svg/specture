@@ -1,0 +1,143 @@
+:root {
+  --bg: #08080a;
+  --surface: #111216;
+  --surface-hover: #191b22;
+  --border: #22252e;
+  --accent: #d4af37;
+  --accent-hover: #e6c34a;
+  --accent-text: #08080a;
+  --emerald: #34d399;
+  --text: #f3f4f6;
+  --text-muted: #9ca3af;
+  --radius: 12px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(8, 8, 10, 0.92);
+  backdrop-filter: blur(12px);
+  padding: 16px 5%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.header-left { justify-self: start; }
+
+.logo {
+  justify-self: center;
+  font-size: 1.75rem;
+  font-weight: 900;
+  letter-spacing: 5px;
+  text-decoration: none;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, #ffffff, var(--accent));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.controls {
+  justify-self: end;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+input, select, textarea {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: 8px;
+  outline: none;
+  font-size: 0.92rem;
+  transition: border-color 0.2s;
+}
+
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+.btn {
+  border: none;
+  padding: 11px 22px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+.btn-outline { background: transparent; color: var(--accent); border: 1px solid rgba(212, 175, 55, 0.45); }
+.btn-outline:hover { background: rgba(212, 175, 55, 0.12); border-color: var(--accent); }
+.full-width { width: 100%; margin-top: 8px; }
+
+/* Главный баннер без искажения пропорций вертикального постера */
+.hero {
+  position: relative;
+  min-height: 440px;
+  padding: 56px 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+  background-color: #08080a;
+}
+
+.hero-backdrop {
+  position: absolute;
+  top: 0;
+  right: 5%;
+  width: 260px;
+  height: 390px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: var(--radius);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+  opacity: 0.95;
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 80% 50%, rgba(212, 175, 55, 0.14), transparent 55%);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 580px;
+  transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1), transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-content.fading { opacity: 0; transform: translateY(8px); }
+.hero-badge { display: inline-block; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent); margin-bottom: 10px; font-weight: 700; }
+.hero h1 { font-size: 2.6rem; margin-bottom: 14px; line-height: 1.15; }
+.hero p { color: #d1d5db; margin-bottom: 26px; font-size: 1rem; }

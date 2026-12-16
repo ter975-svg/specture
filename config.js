@@ -1,7 +1,7 @@
 const PROJECT_ID = "oxjjdpoeyldnyshdsvej";
 const SUPABASE_URL = "https://" + PROJECT_ID + ".supabase.co";
 const SUPABASE_KEY = "sb_publishable_N91bpQ632BYU0pzl5moSzA_BC1rUe89";
-const LOCAL_KEY = "specture_movies_cache_v4";
+const LOCAL_KEY = "specture_movies_cache_v7";
 
 const API = SUPABASE_URL + "/rest/v1/movies";
 const HEADERS = {
@@ -12,8 +12,6 @@ const HEADERS = {
 
 const V_HOST = ["commondatastorage", "googleapis", "com"].join(".");
 const V_BASE = "https://" + V_HOST + "/gtv-videos-bucket/sample";
-
-
 const HD_FILMS = [
   V_BASE + "/TearsOfSteel.mp4",
   V_BASE + "/BigBuckBunny.mp4",
@@ -49,21 +47,53 @@ const WIKI_MAP = {
 
 const posters = new Map();
 
+// Генератор чётких HD-обложек (800x1200) без мыла на Retina-экранах
 function fallbackPoster(title) {
-  const c = Object.assign(document.createElement("canvas"), { width: 400, height: 600 });
+  const c = Object.assign(document.createElement("canvas"), { width: 800, height: 1200 });
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#111216";
-  ctx.fillRect(0, 0, 400, 600);
-  ctx.strokeStyle = "#d4af37";
-  ctx.strokeRect(18, 18, 364, 564);
+  const grad = ctx.createLinearGradient(0, 0, 800, 1200);
+  grad.addColorStop(0, "#1c1f28");
+  grad.addColorStop(1, "#08080a");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 800, 1200);
+
+  ctx.strokeStyle = "rgba(212, 175, 55, 0.55)";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(36, 36, 728, 1128);
+
   ctx.fillStyle = "#d4af37";
-  ctx.font = "bold 15px sans-serif";
+  ctx.font = "bold 28px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("S P E C T U R E", 200, 65);
+  ctx.fillText("S P E C T U R E", 400, 120);
+
   ctx.fillStyle = "#f3f4f6";
-  ctx.font = "bold 24px sans-serif";
-  ctx.fillText(String(title || "").slice(0, 22), 200, 300);
+  ctx.font = "bold 48px sans-serif";
+  const words = String(title || "Фильм").split(" ");
+  const lines = [];
+  let line = "";
+  for (const w of words) {
+    const test = (line + " " + w).trim();
+    if (ctx.measureText(test).width > 640 && line) {
+      lines.push(line);
+      line = w;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+
+  const startY = 600 - ((lines.length - 1) * 35);
+  lines.slice(0, 5).forEach((l, idx) => {
+    ctx.fillText(l, 400, startY + idx * 72);
+  });
+
   return c.toDataURL("image/png");
+}
+
+// Повышаем разрешение превью Wikimedia до 1200px, если не отдан оригинал
+function upscaleWikiUrl(url) {
+  if (!url) return null;
+  return url.replace(/\/\d+px-/, "/1200px-");
 }
 
 async function getPoster(movie) {
@@ -74,9 +104,12 @@ async function getPoster(movie) {
 
   const enTitle = encodeURIComponent(WIKI_MAP[movie.title] || movie.title);
   const ruTitle = encodeURIComponent(movie.title);
+  const enHost = ["en", "wikipedia", "org"].join(".");
+  const ruHost = ["ru", "wikipedia", "org"].join(".");
+
   const queries = [
-    ["https:", "", "en.wikipedia.org", "api", "rest_v1", "page", "summary", enTitle].join("/"),
-    ["https:", "", "ru.wikipedia.org", "api", "rest_v1", "page", "summary", ruTitle].join("/")
+    "https://" + enHost + "/api/rest_v1/page/summary/" + enTitle,
+    "https://" + ruHost + "/api/rest_v1/page/summary/" + ruTitle
   ];
 
   for (const url of queries) {
@@ -84,10 +117,10 @@ async function getPoster(movie) {
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
-        const src = (data.originalimage && data.originalimage.source) || (data.thumbnail && data.thumbnail.source);
-        if (src) {
-          posters.set(movie.title, src);
-          return src;
+        const rawSrc = (data.originalimage && data.originalimage.source) || upscaleWikiUrl(data.thumbnail && data.thumbnail.source);
+        if (rawSrc) {
+          posters.set(movie.title, rawSrc);
+          return rawSrc;
         }
       }
     } catch (e) {}

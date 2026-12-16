@@ -4,17 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SPECTURE — Онлайн-кинотеатр</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="base.css" />
+  <link rel="stylesheet" href="catalog.css" />
+  <link rel="stylesheet" href="player.css" />
 </head>
+
 <body>
 
   <header>
     <div class="header-left">
       <button class="btn btn-outline" id="openAddModalBtn">+ Добавить фильм</button>
     </div>
-
     <a href="#" class="logo">SPECTURE</a>
-
     <div class="controls">
       <input type="text" id="searchInput" placeholder="Поиск фильма..." autocomplete="off" />
       <select id="genreFilter" aria-label="Фильтр по жанру">
@@ -62,15 +63,23 @@
   <div class="modal" id="addModal" role="dialog" aria-modal="true">
     <div class="modal-box modal-form-box">
       <div class="modal-header">
-        <h3>Добавить фильм или трейлер</h3>
+        <h3>Поиск и добавление фильма</h3>
         <button class="close-btn" data-close="addModal" aria-label="Закрыть">&times;</button>
       </div>
+
+      <div class="archive-search-box">
+        <div class="archive-search-row">
+          <input type="text" id="archiveQuery" placeholder="Поиск в открытом архиве (напр. Charlie Chaplin)..." autocomplete="off" />
+          <button type="button" class="btn btn-outline" id="archiveSearchBtn">Найти</button>
+        </div>
+        <div class="archive-results" id="archiveResults"></div>
+      </div>
+
       <form id="addMovieForm" class="movie-form">
         <label>
           Название фильма *
-          <input type="text" id="newTitle" required maxlength="100" placeholder="Например: Матрица" />
+          <input type="text" id="newTitle" required maxlength="100" placeholder="Заполнится само или введите вручную" />
         </label>
-
         <div class="form-row">
           <label>
             Год выхода *
@@ -90,28 +99,30 @@
             <input type="number" id="newRating" required step="0.1" min="1" max="10" value="8.5" />
           </label>
         </div>
-
         <label>
-          Ссылка на постер (необязательно — подтянется сам)
-          <input type="url" id="newPoster" placeholder="https://example.com" />
+          Ссылка на постер (необязательно)
+          <input type="url" id="newPoster" placeholder="https://..." />
         </label>
-
         <label>
-          Ссылка на фильм / трейлер (.mp4, YouTube или VK) *
-          <input type="url" id="newVideo" required placeholder="https://youtube.com... или .mp4" />
+          Прямая ссылка на видео (.mp4) *
+          <input type="url" id="newVideo" required placeholder="Подставится автоматически из архива или вставьте свою" />
         </label>
-
         <label>
           Описание
           <textarea id="newDesc" rows="3" maxlength="500" placeholder="Краткий сюжет фильма..."></textarea>
         </label>
-
-        <button type="submit" class="btn btn-primary full-width">Сохранить в облако</button>
+        <button type="submit" class="btn btn-primary full-width">Сохранить в каталог</button>
       </form>
     </div>
   </div>
+
   <script src="config.js"></script>
+  <script src="poster-api.js"></script>
+  <script src="posters.js"></script>
   <script src="player.js"></script>
+  <script src="archive.js"></script>
+  <script src="hero.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
+
