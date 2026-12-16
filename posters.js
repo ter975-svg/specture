@@ -33,39 +33,31 @@ const EXTRA_EN_TITLES = {
   "Крёстный отец": "The Godfather",
   "Крестный отец": "The Godfather",
   "Криминальное чтиво": "Pulp Fiction",
-  "Властелин колец: Братство Кольца": "The Lord of the Rings: The Fellowship of the Ring",
   "Гладиатор": "Gladiator",
   "Титаник": "Titanic",
   "Аватар": "Avatar",
-  "Аватар: Путь воды": "Avatar: The Way of Water",
   "Джокер": "Joker",
   "Паразиты": "Parasite",
   "Довод": "Tenet",
   "Престиж": "The Prestige",
-  "Отступники": "The Departed",
   "Волк с Уолл-стрит": "The Wolf of Wall Street",
   "Остров проклятых": "Shutter Island",
-  "Мстители: Финал": "Avengers: Endgame",
-  "Мстители: Война бесконечности": "Avengers: Infinity War",
   "ВАЛЛ-И": "WALL-E",
   "Тайна Коко": "Coco",
   "Зверополис": "Zootopia",
   "Холодное сердце": "Frozen",
   "Шрек": "Shrek",
   "Король Лев": "The Lion King",
-  "Леон": "Leon: The Professional",
   "1+1": "The Intouchables",
-  "Джентльмены": "The Gentlemen",
-  "Большой куш": "Snatch",
-  "Карты, деньги, два ствола": "Lock, Stock and Two Smoking Barrels",
-  "Безумный Макс: Дорога ярости": "Mad Max: Fury Road",
-  "Терминатор 2: Судный день": "Terminator 2: Judgment Day",
-  "Чужой": "Alien",
-  "Назад в будущее": "Back to the Future",
-  "Звёздные войны": "Star Wars",
-  "Гарри Поттер и философский камень": "Harry Potter and the Sorcerer's Stone",
-  "Пираты Карибского моря: Проклятие Чёрной жемчужины": "Pirates of the Caribbean: The Curse of the Black Pearl"
+  "Джентльмены": "The Gentlemen"
 };
+
+function getPosterCacheKey(movie) {
+  const norm = typeof normalizeTitle === "function"
+    ? normalizeTitle(movie.title)
+    : String(movie.title || "").toLowerCase().trim();
+  return norm + "__" + (movie.year || "0");
+}
 
 function drawRoundedBox(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -173,61 +165,28 @@ function getKnownEnglishTitle(title) {
 }
 
 async function getPoster(movie) {
-  const sessionKey = (movie.title || "") + "_" + (movie.year || "");
+  const sessionKey = getPosterCacheKey(movie);
   if (posters.has(sessionKey)) return posters.get(sessionKey);
 
-  // 1. Проверяем прямую ссылку из базы, только если это НЕ старый мусор из Википедии
-  const isTrustedDirect = movie.poster &&
-    movie.poster.startsWith("http") &&
-    movie.poster.length > 28 &&
-    !movie.poster.includes("placehold.co") &&
-    !movie.poster.includes("wikimedia.org") &&
-    !movie.poster.includes("wikipedia.org");
-
-  if (isTrustedDirect) {
-    const validDirect = await verifyImageDimensions(movie.poster);
-    if (validDirect) {
-      movie._hasRealPoster = true;
-      posters.set(sessionKey, validDirect);
-      return validDirect;
-    }
-  }
-
-  // 2. Мгновенный проверенный кэш
+  // 1. Проверяем сохранённый кэш текущей версии
   if (verifiedPosterCache[sessionKey]) {
     movie._hasRealPoster = true;
     posters.set(sessionKey, verifiedPosterCache[sessionKey]);
     return verifiedPosterCache[sessionKey];
   }
 
-  // 3. Параллельный поиск по официальным базам (IMDb + iTunes)
+  // 2. Ищем точный постер по названию и году (не доверяя старым ссылкам из БД)
   const knownEn = getKnownEnglishTitle(movie.title);
-  const queries = [];
-  if (knownEn) {
-    queries.push(searchImdbPoster(knownEn, movie.year));
-    queries.push(searchItunesMovie(knownEn, movie.year));
-  }
-  queries.push(searchImdbPoster(movie.title, movie.year));
-  queries.push(searchItunesMovie(movie.title, movie.year));
-
   let foundUrl = null;
-  try {
-    foundUrl = await Promise.any(
-      queries.map((p) => p.then((u) => verifyImageDimensions(u)).then((valid) => (valid ? valid : Promise.reject())))
-    );
-  } catch (e) {}
 
-  // 4. Резервный перевод названия через Википедию -> строгий поиск постера в IMDb/iTunes
-  if (!foundUrl && !knownEn) {
-    const wikiEn = await findWikiEnTitle(movie);
-    if (wikiEn) {
-      try {
-        foundUrl = await Promise.any([
-          searchImdbPoster(wikiEn, movie.year).then((u) => verifyImageDimensions(u)).then((v) => (v ? v : Promise.reject())),
-          searchItunesMovie(wikiEn, movie.year).then((u) => verifyImageDimensions(u)).then((v) => (v ? v : Promise.reject()))
-        ]);
-      } catch (e) {}
-    }
+  if (knownEn) {
+    const rawEnUrl = await searchItunesMovie(knownEn, movie.year);
+    foundUrl = await verifyImageDimensions(rawEnUrl);
+  }
+
+  if (!foundUrl) {
+    const rawOrigUrl = await searchItunesMovie(movie.title, movie.year);
+    foundUrl = await verifyImageDimensions(rawOrigUrl);
   }
 
   if (foundUrl) {
@@ -243,3 +202,5 @@ async function getPoster(movie) {
   posters.set(sessionKey, fb);
   return fb;
 }
+
+

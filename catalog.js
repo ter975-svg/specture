@@ -1,4 +1,5 @@
 const GENRE_LIST = ["Фантастика", "Боевик", "Драма", "Анимация"];
+let currentGenrePage = "all";
 let smoothSortTimer = null;
 
 function getMainContainer() {
@@ -15,6 +16,54 @@ async function fetchWithTimeout(url, options, ms) {
   }
 }
 
+function openHomePage(pushHistory = true) {
+  currentGenrePage = "all";
+  if ($("genreFilter")) $("genreFilter").value = "all";
+  if ($("searchInput")) $("searchInput").value = "";
+
+  if (pushHistory && window.location.hash) {
+    history.pushState({ genre: "all" }, "", window.location.pathname + window.location.search);
+  }
+
+  if (typeof updateHero === "function") updateHero();
+  if (typeof startHeroSlider === "function") startHeroSlider();
+  render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function openGenrePage(genreName, pushHistory = true) {
+  if (!genreName || genreName === "all") {
+    openHomePage(pushHistory);
+    return;
+  }
+
+  currentGenrePage = genreName;
+  if ($("genreFilter")) $("genreFilter").value = genreName;
+  if ($("searchInput")) $("searchInput").value = "";
+
+  if (pushHistory) {
+    history.pushState({ genre: genreName }, "", "#genre=" + encodeURIComponent(genreName));
+  }
+
+  if (typeof renderGenreBanner === "function") renderGenreBanner(genreName);
+  render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function syncRouteFromHash() {
+  const hash = decodeURIComponent(window.location.hash || "");
+  if (hash.startsWith("#genre=")) {
+    const genre = hash.slice(7).trim();
+    if (GENRE_LIST.includes(genre)) {
+      currentGenrePage = genre;
+      if ($("genreFilter")) $("genreFilter").value = genre;
+      return;
+    }
+  }
+  currentGenrePage = "all";
+  if ($("genreFilter")) $("genreFilter").value = "all";
+}
+
 function assignStableRandomWeights(list) {
   list.forEach((m) => {
     if (typeof m._randWeight !== "number") {
@@ -26,8 +75,8 @@ function assignStableRandomWeights(list) {
 function hasConfirmedCover(m) {
   if (m._hasRealPoster === true) return true;
   if (m._hasRealPoster === false) return false;
-  const sessionKey = (m.title || "") + "_" + (m.year || "");
-  if (typeof verifiedPosterCache !== "undefined" && verifiedPosterCache[sessionKey]) {
+  const sessionKey = typeof getPosterCacheKey === "function" ? getPosterCacheKey(m) : "";
+  if (sessionKey && typeof verifiedPosterCache !== "undefined" && verifiedPosterCache[sessionKey]) {
     m._hasRealPoster = true;
     return true;
   }
@@ -48,12 +97,11 @@ function scheduleSmoothSort() {
   clearTimeout(smoothSortTimer);
   smoothSortTimer = setTimeout(() => {
     const q = $("searchInput") ? $("searchInput").value.trim() : "";
-    const g = $("genreFilter") ? $("genreFilter").value : "all";
-    if (q === "" && g === "all") render();
-  }, 600);
+    if (q === "") render();
+  }, 500);
 }
 
-async function preloadAllPosters(list, maxWaitMs = 1200) {
+async function preloadAllPosters(list, maxWaitMs = 1500) {
   if (typeof getPoster !== "function" || !list.length) return;
   const allTasks = Promise.allSettled(list.map((m) => getPoster(m)));
   const timeout = new Promise((resolve) => setTimeout(resolve, maxWaitMs));
@@ -61,9 +109,10 @@ async function preloadAllPosters(list, maxWaitMs = 1200) {
 }
 
 async function loadMovies() {
+  syncRouteFromHash();
   movies = getLocalCache();
   assignStableRandomWeights(movies);
-  await preloadAllPosters(movies, 1200);
+  await preloadAllPosters(movies, 1500);
   if (typeof updateHero === "function") updateHero();
   if (typeof startHeroSlider === "function") startHeroSlider();
   render();
@@ -78,7 +127,7 @@ async function loadMovies() {
         m._randWeight = oldWeights.has(m.id) ? oldWeights.get(m.id) : Math.random();
       });
       movies = data;
-      await preloadAllPosters(movies, 1200);
+      await preloadAllPosters(movies, 1500);
       saveLocalCache(movies);
       if (typeof updateHero === "function") updateHero();
       if (typeof startHeroSlider === "function") startHeroSlider();
@@ -96,6 +145,7 @@ function createMovieCard(m) {
   posterWrap.className = "poster-wrap";
   const img = document.createElement("img");
   img.loading = "lazy";
+  img.referrerPolicy = "no-referrer";
   img.alt = m.title || "";
   posterWrap.appendChild(img);
 
@@ -113,15 +163,23 @@ function createMovieCard(m) {
   body.append(titleEl, metaEl);
   card.append(posterWrap, body);
 
-  const sessionKey = (m.title || "") + "_" + (m.year || "");
-  if (typeof posters !== "undefined" && posters.has(sessionKey)) {
-    img.src = posters.get(sessionKey);
+  const fbUrl = typeof fallbackPoster === "function" ? fallbackPoster(m) : "";
+  const sessionKey = typeof getPosterCacheKey === "function" ? getPosterCacheKey(m) : "";
+
+  if (m._loadedPosterUrl) {
+    img.src = m._loadedPosterUrl;
+  } else if (sessionKey && typeof posters !== "undefined" && posters.has(sessionKey)) {
+    const cachedUrl = posters.get(sessionKey);
+    img.src = cachedUrl;
+    if (cachedUrl.startsWith("http")) m._loadedPosterUrl = cachedUrl;
   } else {
-    img.src = typeof fallbackPoster === "function" ? fallbackPoster(m) : "";
+    img.src = fbUrl;
     if (typeof getPoster === "function") {
       const prevState = m._hasRealPoster;
       getPoster(m).then((url) => {
-        if (url && img.src !== url) img.src = url;
+        if (!url) return;
+        if (url.startsWith("http")) m._loadedPosterUrl = url;
+        if (img.src !== url) img.src = url;
         if (m._hasRealPoster !== prevState) scheduleSmoothSort();
       });
     }
@@ -130,8 +188,8 @@ function createMovieCard(m) {
   img.onerror = () => {
     img.onerror = null;
     m._hasRealPoster = false;
-    if (typeof fallbackPoster === "function") img.src = fallbackPoster(m);
-    scheduleSmoothSort();
+    m._loadedPosterUrl = null;
+    if (fbUrl) img.src = fbUrl;
   };
 
   return card;
@@ -139,16 +197,16 @@ function createMovieCard(m) {
 
 function render() {
   const q = $("searchInput") ? $("searchInput").value.toLowerCase().trim() : "";
-  const g = $("genreFilter") ? $("genreFilter").value : "all";
   const container = getMainContainer();
   if (!container) return;
 
   container.innerHTML = "";
   container.className = "";
 
-  if (q !== "" || g !== "all") {
+  // 1. Поиск отделён от раздела: при вводе запроса ищем по всему каталогу
+  if (q !== "") {
     const filtered = sortMoviesStable(
-      movies.filter((m) => (m.title || "").toLowerCase().includes(q) && (g === "all" || m.genre === g))
+      movies.filter((m) => (m.title || "").toLowerCase().includes(q))
     );
 
     const header = document.createElement("div");
@@ -156,7 +214,7 @@ function render() {
 
     const secTitle = document.createElement("h2");
     secTitle.className = "section-title";
-    secTitle.textContent = g === "all" ? "Результаты поиска" : g;
+    secTitle.textContent = "Результаты поиска по всему каталогу";
 
     const countEl = document.createElement("span");
     countEl.className = "movies-count";
@@ -168,7 +226,7 @@ function render() {
     if (!filtered.length) {
       const emptyEl = document.createElement("div");
       emptyEl.className = "empty";
-      emptyEl.textContent = "Фильмы не найдены";
+      emptyEl.textContent = "По вашему запросу фильмы не найдены";
       container.appendChild(emptyEl);
       return;
     }
@@ -180,6 +238,42 @@ function render() {
     return;
   }
 
+  // 2. Отдельная страница раздела (жанра)
+  if (currentGenrePage !== "all") {
+    const genreMovies = sortMoviesStable(
+      movies.filter((m) => m.genre === currentGenrePage)
+    );
+
+    const header = document.createElement("div");
+    header.className = "section-header";
+
+    const secTitle = document.createElement("h2");
+    secTitle.className = "section-title";
+    secTitle.textContent = "Все фильмы раздела «" + currentGenrePage + "»";
+
+    const countEl = document.createElement("span");
+    countEl.className = "movies-count";
+    countEl.textContent = "Всего: " + genreMovies.length;
+
+    header.append(secTitle, countEl);
+    container.appendChild(header);
+
+    if (!genreMovies.length) {
+      const emptyEl = document.createElement("div");
+      emptyEl.className = "empty";
+      emptyEl.textContent = "В этом разделе пока нет фильмов";
+      container.appendChild(emptyEl);
+      return;
+    }
+
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    genreMovies.forEach((m) => grid.appendChild(createMovieCard(m)));
+    container.appendChild(grid);
+    return;
+  }
+
+  // 3. Главная страница: ряды по жанрам
   GENRE_LIST.forEach((genreName) => {
     const rawGenreMovies = movies.filter((m) => m.genre === genreName);
     if (!rawGenreMovies.length) return;
@@ -199,11 +293,7 @@ function render() {
     const allBtn = document.createElement("button");
     allBtn.className = "genre-show-all";
     allBtn.textContent = "Смотреть все →";
-    allBtn.onclick = () => {
-      if ($("genreFilter")) $("genreFilter").value = genreName;
-      render();
-      window.scrollTo({ top: container.offsetTop - 80, behavior: "smooth" });
-    };
+    allBtn.onclick = () => openGenrePage(genreName);
 
     head.append(title, allBtn);
     const row = document.createElement("div");

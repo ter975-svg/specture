@@ -70,6 +70,22 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Клик по логотипу SPECTURE переносит на главную страницу
+  const logoBtn = $("logoHomeBtn") || document.querySelector(".logo");
+  if (logoBtn) {
+    logoBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (typeof openHomePage === "function") openHomePage(true);
+    });
+  }
+
+  // Кнопка "← На главную" внутри баннера раздела
+  if ($("heroBackBtn")) {
+    $("heroBackBtn").onclick = () => {
+      if (typeof openHomePage === "function") openHomePage(true);
+    };
+  }
+
   if ($("openAddModalBtn")) $("openAddModalBtn").onclick = () => $("addModal").classList.add("active");
   if ($("heroWatchBtn")) $("heroWatchBtn").onclick = () => openPlayer(featured || movies[0]);
   document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeModals));
@@ -77,9 +93,29 @@ document.addEventListener("DOMContentLoaded", () => {
     if (m) m.onclick = (e) => e.target === m && closeModals();
   });
 
+  // Независимый поиск по всему каталогу
   let timer;
-  if ($("searchInput")) $("searchInput").oninput = () => { clearTimeout(timer); timer = setTimeout(render, 200); };
-  if ($("genreFilter")) $("genreFilter").onchange = render;
+  if ($("searchInput")) {
+    $("searchInput").oninput = () => {
+      clearTimeout(timer);
+      timer = setTimeout(render, 180);
+    };
+  }
+
+  // Выбор жанра открывает раздел как отдельную страницу
+  if ($("genreFilter")) {
+    $("genreFilter").onchange = (e) => {
+      const val = e.target.value;
+      if (typeof openGenrePage === "function") openGenrePage(val, true);
+    };
+  }
+
+  window.addEventListener("popstate", () => {
+    if (typeof syncRouteFromHash === "function") syncRouteFromHash();
+    if (typeof updateHero === "function") updateHero();
+    if (typeof startHeroSlider === "function") startHeroSlider();
+    render();
+  });
 
   loadMovies();
 });

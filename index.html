@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+  <meta name="referrer" content="no-referrer" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SPECTURE — Онлайн-кинотеатр</title>
@@ -9,13 +10,13 @@
   <link rel="stylesheet" href="player.css" />
 </head>
 <body>
-  <header>
+    <header>
     <div class="header-left">
       <button class="btn btn-outline" id="openAddModalBtn">+ Добавить фильм</button>
     </div>
-    <a href="#" class="logo">SPECTURE</a>
+    <a href="#" class="logo" id="logoHomeBtn">SPECTURE</a>
     <div class="controls">
-      <input type="text" id="searchInput" placeholder="Поиск фильмов..." />
+      <input type="text" id="searchInput" placeholder="Поиск по всему каталогу..." />
       <select id="genreFilter">
         <option value="all">Все жанры</option>
         <option value="Фантастика">Фантастика</option>
@@ -33,7 +34,10 @@
       <span class="hero-badge" id="heroMeta">Подбираем лучшее</span>
       <h1 id="heroTitle"><span class="hero-loader-text">Загрузка...</span></h1>
       <p id="heroDesc">Готовим персональную подборку фильмов и обложек в высоком качестве</p>
-      <button class="btn btn-primary" id="heroWatchBtn" disabled>▶ Смотреть сейчас</button>
+      <div class="hero-actions">
+        <button class="btn btn-primary" id="heroWatchBtn" disabled>▶ Смотреть сейчас</button>
+        <button class="btn btn-outline" id="heroBackBtn" style="display: none;">← На главную</button>
+      </div>
     </div>
   </section>
 

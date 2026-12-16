@@ -6,10 +6,44 @@
   --accent: #d4af37;
   --accent-hover: #e6c34a;
   --accent-text: #08080a;
+  --accent-glow: rgba(212, 175, 55, 0.25);
   --emerald: #34d399;
   --text: #f3f4f6;
   --text-muted: #9ca3af;
   --radius: 12px;
+}
+
+/* Динамические цветовые темы для разделов */
+body[data-theme="Фантастика"] {
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-text: #04131c;
+  --accent-glow: rgba(56, 189, 248, 0.28);
+  --border: #1e293b;
+}
+
+body[data-theme="Боевик"] {
+  --accent: #f97316;
+  --accent-hover: #fb923c;
+  --accent-text: #1c0902;
+  --accent-glow: rgba(249, 115, 22, 0.28);
+  --border: #2e1d18;
+}
+
+body[data-theme="Драма"] {
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --accent-text: #1a1102;
+  --accent-glow: rgba(245, 158, 11, 0.28);
+  --border: #2b2317;
+}
+
+body[data-theme="Анимация"] {
+  --accent: #10b981;
+  --accent-hover: #34d399;
+  --accent-text: #031a12;
+  --accent-glow: rgba(16, 185, 129, 0.28);
+  --border: #172b24;
 }
 
 * {
@@ -24,6 +58,7 @@ html, body {
   color: var(--text);
   line-height: 1.5;
   min-height: 100vh;
+  transition: background-color 0.45s ease;
 }
 
 header {
@@ -38,6 +73,7 @@ header {
   align-items: center;
   gap: 16px;
   border-bottom: 1px solid var(--border);
+  transition: border-color 0.4s ease;
 }
 
 .header-left {
@@ -46,14 +82,24 @@ header {
 
 .logo {
   justify-self: center;
+  text-align: center;
   font-size: 1.75rem;
   font-weight: 900;
   letter-spacing: 5px;
+  padding-left: 5px;
   text-decoration: none;
   text-transform: uppercase;
-  background: linear-gradient(90deg, #ffffff, var(--accent));
+  cursor: pointer;
+  background: linear-gradient(90deg, #ffffff 0%, var(--accent) 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
+  transition: opacity 0.25s ease, filter 0.35s ease;
+}
+
+.logo:hover {
+  opacity: 0.88;
+  filter: drop-shadow(0 0 12px var(--accent-glow));
 }
 
 .controls {
@@ -71,7 +117,7 @@ input, select, textarea {
   border-radius: 8px;
   outline: none;
   font-size: 0.92rem;
-  transition: border-color 0.2s;
+  transition: border-color 0.25s ease;
 }
 
 input:focus, select:focus, textarea:focus {
@@ -85,7 +131,7 @@ input:focus, select:focus, textarea:focus {
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
-  transition: 0.2s;
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .btn:disabled {
@@ -100,17 +146,17 @@ input:focus, select:focus, textarea:focus {
 
 .btn-primary:hover:not(:disabled) {
   background: var(--accent-hover);
+  box-shadow: 0 6px 20px var(--accent-glow);
 }
 
 .btn-outline {
   background: transparent;
   color: var(--accent);
-  border: 1px solid rgba(212, 175, 55, 0.45);
+  border: 1px solid var(--accent);
 }
 
 .btn-outline:hover {
-  background: rgba(212, 175, 55, 0.12);
-  border-color: var(--accent);
+  background: var(--accent-glow);
 }
 
 .full-width {
@@ -129,55 +175,65 @@ input:focus, select:focus, textarea:focus {
   border-bottom: 1px solid var(--border);
   overflow: hidden;
   background-color: var(--bg);
+  transition: border-color 0.4s ease;
 }
 
+/* Картинка расположена справа, её левый и правый края глубоко уходят под фейд */
 .hero-backdrop {
   position: absolute;
   top: 0;
-  right: 0;
+  right: 2%;
   bottom: 0;
-  width: 62%;
+  width: 60%;
   z-index: 1;
   background-size: cover;
   background-position: center 22%;
   background-repeat: no-repeat;
-  opacity: 0.85;
+  opacity: 0.88;
   filter: brightness(0.95);
-  transition: opacity 0.45s ease, filter 0.45s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+              filter 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
+}
+
+.hero-backdrop.fading {
+  opacity: 0 !important;
+  transform: scale(1.03);
 }
 
 .hero:hover .hero-backdrop {
   opacity: 1;
-  filter: brightness(1.16);
-  transform: scale(1.02);
+  filter: brightness(1.14);
+  transform: scale(1.025);
 }
 
+/* Многослойный фейд полностью скрывает левую и правую границы постера при любом масштабе */
 .hero-overlay {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
   background:
-    linear-gradient(90deg, var(--bg) 34%, rgba(8, 8, 10, 0.78) 48%, rgba(8, 8, 10, 0.12) 72%, rgba(8, 8, 10, 0.85) 96%, var(--bg) 100%),
-    linear-gradient(180deg, var(--bg) 0%, rgba(8, 8, 10, 0.15) 18%, rgba(8, 8, 10, 0.15) 82%, var(--bg) 100%);
+    linear-gradient(90deg, var(--bg) 0%, var(--bg) 36%, rgba(8, 8, 10, 0.82) 48%, rgba(8, 8, 10, 0.08) 68%, rgba(8, 8, 10, 0.08) 78%, rgba(8, 8, 10, 0.88) 93%, var(--bg) 98%, var(--bg) 100%),
+    linear-gradient(180deg, var(--bg) 0%, rgba(8, 8, 10, 0.12) 16%, rgba(8, 8, 10, 0.12) 84%, var(--bg) 100%);
   transition: opacity 0.45s ease;
 }
 
 .hero:hover .hero-overlay {
-  opacity: 0.82;
+  opacity: 0.94;
 }
 
 .hero-content {
   position: relative;
   z-index: 3;
   max-width: 560px;
-  transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1), transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .hero-content.fading {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(10px);
 }
 
 .hero-badge {
@@ -188,6 +244,7 @@ input:focus, select:focus, textarea:focus {
   color: var(--accent);
   margin-bottom: 10px;
   font-weight: 700;
+  transition: color 0.35s ease;
 }
 
 .hero h1 {
@@ -202,27 +259,38 @@ input:focus, select:focus, textarea:focus {
   font-size: 1.02rem;
 }
 
-main {
-  padding: 36px 5% 64px;
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
 }
+
+.hero.is-genre-page .hero-backdrop {
+  right: 0;
+  width: 72%;
+  filter: saturate(1.28) contrast(1.08) brightness(0.95);
+  background-position: center center;
+}
+
+.hero.is-genre-page:hover .hero-backdrop {
+  filter: saturate(1.36) contrast(1.1) brightness(1.1);
+}
+
+.hero.is-genre-page .hero-overlay {
+  background:
+    linear-gradient(90deg, var(--bg) 0%, var(--bg) 28%, rgba(8, 8, 10, 0.78) 42%, rgba(8, 8, 10, 0.1) 66%, rgba(8, 8, 10, 0.85) 95%, var(--bg) 100%),
+    linear-gradient(180deg, var(--bg) 0%, rgba(8, 8, 10, 0.1) 15%, rgba(8, 8, 10, 0.1) 85%, var(--bg) 100%);
+}
+
 @keyframes heroPulse {
-  0%, 100% {
-    opacity: 0.45;
-    transform: scale(0.995);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
+  0%, 100% { opacity: 0.45; transform: scale(0.995); }
+  50% { opacity: 1; transform: scale(1); }
 }
 
 @keyframes heroShimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
 }
 
 .hero.is-loading .hero-loader-text {
@@ -230,13 +298,18 @@ main {
   background: linear-gradient(90deg, #9ca3af 0%, #f3f4f6 35%, var(--accent) 50%, #f3f4f6 65%, #9ca3af 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
   animation: heroShimmer 2.2s linear infinite, heroPulse 2.2s ease-in-out infinite;
 }
 
 .hero.is-loading .hero-overlay {
   background:
-    radial-gradient(circle at 75% 50%, rgba(212, 175, 55, 0.14), transparent 55%),
+    radial-gradient(circle at 75% 50%, var(--accent-glow), transparent 55%),
     linear-gradient(90deg, var(--bg) 35%, rgba(8, 8, 10, 0.85) 100%);
   animation: heroPulse 2.6s ease-in-out infinite;
+}
+
+main {
+  padding: 36px 5% 64px;
 }

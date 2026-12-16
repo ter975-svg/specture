@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 const PROJECT_ID = "oxjjdpoeyldnyshdsvej";
 const SUPABASE_URL = "https://" + PROJECT_ID + ".supabase.co";
 const SUPABASE_KEY = "sb_publishable_N91bpQ632BYU0pzl5moSzA_BC1rUe89";
-const LOCAL_KEY = "specture_movies_cache_v9";
+const LOCAL_KEY = "specture_movies_cache_v12";
 
 const API = SUPABASE_URL + "/rest/v1/movies";
 const HEADERS = {
