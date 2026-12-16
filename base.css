@@ -10,7 +10,27 @@
   --emerald: #34d399;
   --text: #f3f4f6;
   --text-muted: #9ca3af;
-  --radius: 12px;
+  --radius: 18px;
+}
+
+/* Компактная кнопка возврата на главную: полупрозрачная в покое, чёткая при наведении */
+#heroBackBtn {
+  padding: 6px 13px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  border-radius: 10px;
+  opacity: 0.35;
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(17, 18, 22, 0.45);
+  transition: opacity 0.25s ease, border-color 0.25s ease, color 0.25s ease, background-color 0.25s ease;
+}
+
+#heroBackBtn:hover {
+  opacity: 1;
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-glow);
 }
 
 /* Динамические цветовые темы для разделов */
