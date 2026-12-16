@@ -14,12 +14,14 @@ const HEADERS = {
 };
 
 
+const CDN_VID = "https://" + ["cdn", "jsdelivr", "net"].join(".") + "/gh";
 const HD_FILMS = [
-  "https://mozilla.net",
-  "https://archive.org",
-  "https://archive.org",
-  "https://archive.org"
+  CDN_VID + "/bower-media-samples/big-buck-bunny-480p-30s@master/video.mp4",
+  CDN_VID + "/bower-media-samples/big-buck-bunny-720p-30s@master/video.mp4",
+  CDN_VID + "/mediaelement/mediaelement-files@master/big_buck_bunny.mp4",
+  CDN_VID + "/mediaelement/mediaelement-files@master/echo-hereweare.mp4"
 ];
+
 
 const FALLBACK_CATALOG = [
   { id: 1, title: "Интерстеллар", year: 2014, genre: "Фантастика", rating: 8.6, poster: "auto", video: HD_FILMS[0], desc: "Группа исследователей отправляется через червоточину в поисках новой планеты для человечества." },

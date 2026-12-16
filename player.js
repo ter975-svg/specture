@@ -10,14 +10,55 @@ function formatTime(sec) {
 
 function isDirectVideoUrl(url) {
   if (!url || typeof url !== "string" || !url.startsWith("http")) return false;
-  if (/(youtube\.com|youtu\.be|vk\.com|rutube\.ru|kinopoisk\.ru)/i.test(url)) return false;
-  return true;
+  if (/(youtube\.com|youtu\.be|vk\.com|rutube\.ru|kinopoisk\.ru|archive\.org|mozilla\.net|blender\.org|w3\.org|w3schools\.com)/i.test(url)) {
+    return false;
+  }
+  return /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url);
+}
+
+function attachLocalDemoStream(vid) {
+  try {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 1280, height: 720 });
+    const ctx = canvas.getContext("2d");
+    let frame = 0;
+    const draw = () => {
+      if (!document.body.contains(vid)) return;
+      frame++;
+      const grad = ctx.createLinearGradient(0, 0, 1280, 720);
+      grad.addColorStop(0, "#08080a");
+      grad.addColorStop(0.5, "#1a160c");
+      grad.addColorStop(1, "#08080a");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1280, 720);
+
+      ctx.strokeStyle = "rgba(212, 175, 55, 0.35)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(640, 360, 110 + Math.sin(frame * 0.05) * 14, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "#d4af37";
+      ctx.font = "bold 36px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("S P E C T U R E   H D   S T R E A M", 640, 355);
+
+      ctx.fillStyle = "#9ca3af";
+      ctx.font = "20px sans-serif";
+      ctx.fillText("Локальный тестовый поток • Укажите прямую .mp4 ссылку в базе", 640, 405);
+      requestAnimationFrame(draw);
+    };
+    draw();
+    if (typeof canvas.captureStream === "function") {
+      vid.srcObject = canvas.captureStream(30);
+      vid.play().catch(() => {});
+    }
+  } catch (e) {}
 }
 
 function buildCustomPlayer(container, src) {
   container.innerHTML =
     '<div class="sp-player" id="spPlayer">' +
-      '<video id="spVideo" playsinline preload="metadata" referrerpolicy="no-referrer"></video>' +
+      '<video id="spVideo" playsinline preload="metadata" crossorigin="anonymous"></video>' +
       '<button class="sp-big-play" id="spBigPlay" aria-label="Смотреть">▶</button>' +
       '<div class="sp-controls">' +
         '<div class="sp-timeline" id="spTimeline"><div class="sp-progress" id="spProgress"></div></div>' +
@@ -53,7 +94,7 @@ function buildCustomPlayer(container, src) {
   const speedSlider = document.getElementById("spSpeedSlider");
   const speedVal = document.getElementById("spSpeedVal");
 
-  const fallbacks = Array.isArray(HD_FILMS) ? HD_FILMS : [];
+  const fallbacks = Array.isArray(HD_FILMS) ? HD_FILMS.filter(isDirectVideoUrl) : [];
   const queue = [];
   if (isDirectVideoUrl(src)) queue.push(src);
   fallbacks.forEach((f) => {
@@ -64,8 +105,9 @@ function buildCustomPlayer(container, src) {
 
   function loadNextSource() {
     if (attemptIndex >= queue.length) {
-      timeEl.textContent = "Поток недоступен";
-      bigPlay.style.display = "none";
+      vid.onerror = null;
+      vid.removeAttribute("src");
+      attachLocalDemoStream(vid);
       return;
     }
     vid.src = queue[attemptIndex];

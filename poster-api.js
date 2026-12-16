@@ -60,22 +60,23 @@ function isStrictYearMatch(itemYear, targetYear) {
 function verifyImageDimensions(url) {
   return new Promise((resolve) => {
     if (!url || !url.startsWith("http")) return resolve(null);
-    if (/(dish|food|salad|recipe|physicist|portrait|placehold)/i.test(url)) {
+    if (/(dish|food|salad|recipe|physicist|portrait|wikimedia|wikipedia|amazon\.com|unsplash\.com|placehold)/i.test(url)) {
       return resolve(null);
     }
 
     const probe = new Image();
+    probe.referrerPolicy = "no-referrer";
     const timer = setTimeout(() => {
       probe.src = "";
       resolve(null);
-    }, 2500);
+    }, 2200);
 
     probe.onload = () => {
       clearTimeout(timer);
       const w = probe.naturalWidth || 0;
       const h = probe.naturalHeight || 0;
       const ratio = w ? h / w : 0;
-      if (w >= 200 && h >= 300 && ratio >= 1.2 && ratio <= 1.85) {
+      if (w >= 220 && h >= 320 && ratio >= 1.25 && ratio <= 1.78) {
         resolve(url);
       } else {
         resolve(null);
