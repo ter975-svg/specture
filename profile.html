@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Профиль — SPECTURE</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <a href="index.html" class="logo" style="text-decoration:none;">SPECTURE</a>
+      <div class="controls">
+        <input type="search" id="searchInput" placeholder="Поиск фильмов..." />
+        <div id="authNav"></div>
+      </div>
+    </div>
+  </header>
+
+  <section class="profile-hero" id="profileHeroBanner">
+    <div class="profile-hero-inner">
+      
+        <div class="profile-avatar-hero" id="heroAvatar">S</div>
+        <div>
+          <span id="heroUserBadge" style="display:inline-block;padding:4px 10px;border-radius:6px;background:rgba(212,175,55,0.15);color:var(--accent,#d4af37);font-size:0.78rem;font-weight:700;margin-bottom:8px;">Любимый жанр: Научная фантастика</span>
+          <h1 id="heroUserName" style="margin:0;font-size:2rem;">Зритель</h1>
+          <p id="heroUserBio" style="margin:6px 0 0;color:var(--text-muted,#8e8e98);font-size:0.95rem;">Участник кинотеатра SPECTURE</p>
+        </div>
+      </div>
+      <button type="button" id="toggleSettingsBtn" class="btn-settings-toggle">⚙ Настройки</button>
+    </div>
+  </section>
+  <main class="profile-body">
+    <div class="profile-overview-grid">
+      <div class="info-card">
+        <div class="info-card-label">Статус зрителя</div>
+        <div class="info-card-val" id="cardStatusVal">Киноман SPECTURE</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-label">Предпочитаемый жанр</div>
+        <div class="info-card-val" id="cardGenreVal">Научная фантастика</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-label">Почта аккаунта</div>
+        <div class="info-card-val" id="cardEmailVal">—</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-label">Дата регистрации</div>
+        <div class="info-card-val" id="cardJoinedVal">—</div>
+      </div>
+    </div>
+
+    <div id="profileStatusMsg" style="font-size:0.88rem;margin-top:16px;"></div>
+
+    <div class="settings-drawer" id="settingsDrawer">
+      <section class="profile-panel">
+        <h3>Внешний вид и данные</h3>
+        <div class="p-field"><label for="inpNickname">Отображаемое имя</label><input type="text" id="inpNickname" maxlength="32" /></div>
+        <div class="p-field"><label for="inpBio">Статус / О себе</label><input type="text" id="inpBio" maxlength="100" placeholder="Расскажите о любимом кино" /></div>
+        <div class="p-field"><label for="inpFavGenre">Любимый жанр</label>
+          <select id="inpFavGenre">
+            <option value="Научная фантастика">Научная фантастика</option>
+            <option value="Триллер">Триллер</option>
+            <option value="Драма">Драма</option>
+            <option value="Боевик">Боевик</option>
+            <option value="Комедия">Комедия</option>
+            <option value="Ужасы">Ужасы</option>
+            <option value="Аниме">Аниме</option>
+          </select>
+        </div>
+        <div class="p-field"><label>Фото профиля</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <label class="btn btn-outline" style="cursor:pointer;margin:0;padding:7px 12px;font-size:0.82rem;">Загрузить фото<input type="file" id="avatarFileInput" accept="image/*" hidden /></label>
+            <button type="button" id="removePhotoBtn" class="btn btn-outline" style="display:none;padding:7px 10px;font-size:0.82rem;">Удалить</button>
+          </div>
+        </div>
+        <div class="p-field"><label>Цвет аватара</label>
+          <div class="swatch-row" id="avatarColors">
+            <button type="button" class="p-dot" data-color="#d4af37" style="background:#d4af37"></button>
+            <button type="button" class="p-dot" data-color="#34d399" style="background:#34d399"></button>
+            <button type="button" class="p-dot" data-color="#60a5fa" style="background:#60a5fa"></button>
+            <button type="button" class="p-dot" data-color="#f472b6" style="background:#f472b6"></button>
+            <button type="button" class="p-dot" data-color="#a78bfa" style="background:#a78bfa"></button>
+          </div>
+        </div>
+        <div class="p-field" style="margin-bottom:0;"><label>Фон шапки профиля</label>
+          <div class="swatch-row" id="bannerPresets">
+            <button type="button" class="p-banner-dot" data-banner="linear-gradient(135deg, #2b2310 0%, #0d0d11 100%)" style="background:linear-gradient(135deg, #2b2310, #0d0d11)"></button>
+            <button type="button" class="p-banner-dot" data-banner="linear-gradient(135deg, #0f292e 0%, #0d0d11 100%)" style="background:linear-gradient(135deg, #0f292e, #0d0d11)"></button>
+            <button type="button" class="p-banner-dot" data-banner="linear-gradient(135deg, #261436 0%, #0d0d11 100%)" style="background:linear-gradient(135deg, #261436, #0d0d11)"></button>
+            <button type="button" class="p-banner-dot" data-banner="linear-gradient(135deg, #33141c 0%, #0d0d11 100%)" style="background:linear-gradient(135deg, #33141c, #0d0d11)"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="profile-panel" style="display:flex;flex-direction:column;justify-content:space-between;">
+        <div>
+          <h3>Безопасность и управление</h3>
+          <div class="p-field"><label>Электронная почта</label><input type="text" id="inpEmail" disabled style="opacity:0.65" /></div>
+          <div class="p-field"><label for="inpNewPassword">Новый пароль (если хотите сменить)</label><input type="password" id="inpNewPassword" minlength="6" placeholder="Минимум 6 символов" /></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding-top:16px;border-top:1px solid var(--border,#24242c);">
+          <button type="button" id="saveProfileBtn" class="btn btn-primary">Сохранить</button>
+          <button type="button" id="pageLogoutBtn" class="btn btn-outline" style="color:#f87171;border-color:rgba(248,113,113,0.4);">Выйти из аккаунта</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>window.$ = (id) => document.getElementById(id);</script>
+  <script src="config.js"></script>
+  <script src="auth-api.js"></script>
+  <script src="auth-ui.js"></script>
+  <script src="profile.js"></script>
+</body>
+</html>

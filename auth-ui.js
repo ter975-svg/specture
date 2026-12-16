@@ -2,261 +2,149 @@ function renderAuthNav() {
   const nav = $("authNav");
   if (!nav) return;
   nav.innerHTML = "";
-
   if (!currentUser) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "btn btn-outline";
-    btn.id = "openAuthModalBtn";
-    btn.textContent = "Войти";
-    btn.onclick = () => openAuthModal("login");
-    nav.appendChild(btn);
+    nav.innerHTML = `<button type="button" class="btn btn-outline" id="openAuthModalBtn" onclick="openAuthModal('login')">Войти</button>`;
     return;
   }
-
   const name = getDisplayUsername();
-  const color = getAvatarColor();
-  const pill = document.createElement("button");
-  pill.type = "button";
-  pill.className = "user-pill";
-  pill.title = "Открыть личный кабинет";
-  pill.onclick = openProfileModal;
-
-  const avatar = document.createElement("span");
-  avatar.className = "user-avatar-sm";
-  avatar.style.backgroundColor = color;
-  avatar.textContent = name.charAt(0);
-
-  const label = document.createElement("span");
-  label.textContent = name;
-  pill.append(avatar, label);
-  nav.appendChild(pill);
+  nav.innerHTML = `<button type="button" class="user-pill" title="Открыть личный кабинет" onclick="openProfileModal(false)">
+    <span class="user-avatar-sm" style="background-color:${getAvatarColor()}">${name.charAt(0).toUpperCase()}</span>
+    <span>${name}</span>
+  </button>`;
 }
 
 function setAuthMode(mode) {
   authMode = mode;
-  document.querySelectorAll("[data-auth-mode]").forEach((tab) => {
-    tab.classList.toggle("active", tab.dataset.authMode === mode);
-  });
-
-  const nameInput = $("authName");
-  const passWrap = $("authPasswordWrap");
-  const passInput = $("authPassword");
-  const submitBtn = $("authSubmitBtn");
-  const msgEl = $("authMessage");
-
-  if (msgEl) {
-    msgEl.textContent = "";
-    msgEl.classList.remove("success");
+  document.querySelectorAll("[data-auth-mode]").forEach(t => t.classList.toggle("active", t.dataset.authMode === mode));
+  if ($("authMessage")) { $("authMessage").textContent = ""; $("authMessage").classList.remove("success"); }
+  if ($("authName")) { $("authName").style.display = mode === "register" ? "block" : "none"; $("authName").required = false; }
+  if ($("authPasswordWrap") && $("authPassword")) {
+    $("authPasswordWrap").style.display = mode !== "reset" ? "flex" : "none";
+    $("authPassword").required = mode !== "reset";
   }
-  if (nameInput) {
-    nameInput.style.display = mode === "register" ? "block" : "none";
-    nameInput.required = mode === "register";
-  }
-  if (passWrap && passInput) {
-    const needPass = mode !== "reset";
-    passWrap.style.display = needPass ? "flex" : "none";
-    passInput.required = needPass;
-  }
-  if (submitBtn) {
-    if (mode === "register") submitBtn.textContent = "Создать аккаунт";
-    else if (mode === "reset") submitBtn.textContent = "Отправить ссылку для сброса";
-    else submitBtn.textContent = "Войти в аккаунт";
+  if ($("authSubmitBtn")) {
+    $("authSubmitBtn").textContent = mode === "register" ? "Создать аккаунт" : mode === "reset" ? "Отправить ссылку для сброса" : "Войти в аккаунт";
   }
 }
 
-function openAuthModal(mode = "login") {
-  setAuthMode(mode);
-  if ($("authModal")) $("authModal").classList.add("active");
-}
+function openAuthModal(mode = "login") { setAuthMode(mode); $("authModal")?.classList.add("active"); }
 
-function openProfileModal() {
+function openProfileModal(isNew = false) {
   if (!currentUser) return openAuthModal("login");
   const modal = $("profileModal");
   if (!modal) return;
-
-  const name = getDisplayUsername();
-  const color = getAvatarColor();
+  const name = getDisplayUsername(), color = getAvatarColor();
   selectedAvatarColor = color;
 
-  if ($("profileAvatarPreview")) {
-    $("profileAvatarPreview").textContent = name.charAt(0);
-    $("profileAvatarPreview").style.backgroundColor = color;
-  }
+  if ($("profileAvatarPreview")) { $("profileAvatarPreview").textContent = name.charAt(0).toUpperCase(); $("profileAvatarPreview").style.backgroundColor = color; }
   if ($("profileEmailText")) $("profileEmailText").textContent = currentUser.email || "";
-  if ($("profileJoinedText") && currentUser.created_at) {
-    $("profileJoinedText").textContent = "В SPECTURE с " + new Date(currentUser.created_at).toLocaleDateString("ru-RU");
-  }
-  if ($("profileNameInput")) $("profileNameInput").value = name;
+  if ($("profileJoinedText") && currentUser.created_at) $("profileJoinedText").textContent = "В SPECTURE с " + new Date(currentUser.created_at).toLocaleDateString("ru-RU");
+  if ($("profileNameInput")) { $("profileNameInput").value = name; if (isNew) setTimeout(() => $("profileNameInput").focus(), 100); }
   if ($("profileNewPass")) $("profileNewPass").value = "";
   if ($("profileMessage")) {
-    $("profileMessage").textContent = "";
-    $("profileMessage").classList.remove("success");
+    $("profileMessage").classList.toggle("success", isNew);
+    $("profileMessage").textContent = isNew ? "Аккаунт создан! Задайте имя профиля и цвет аватара." : "";
   }
-  document.querySelectorAll("#avatarColorPicker .color-dot").forEach((dot) => {
-    dot.classList.toggle("active", dot.dataset.color === color);
-  });
+  document.querySelectorAll("#avatarColorPicker .color-dot").forEach(d => d.classList.toggle("active", d.dataset.color === color));
   modal.classList.add("active");
 }
 
 async function handleAuthSubmit(e) {
   e.preventDefault();
-  const email = $("authEmail") ? $("authEmail").value.trim() : "";
-  const password = $("authPassword") ? $("authPassword").value : "";
-  const name = $("authName") ? $("authName").value.trim() : "";
-  const msgEl = $("authMessage");
-  const submitBtn = $("authSubmitBtn");
-  if (!email) return;
-  if (submitBtn) submitBtn.disabled = true;
-  if (msgEl) {
-    msgEl.textContent = "";
-    msgEl.classList.remove("success");
-  }
+  const isReg = authMode === "register", email = $("authEmail")?.value.trim() || "", password = $("authPassword")?.value || "";
+  const defaultName = $("authName")?.value.trim() || email.split("@")[0], msgEl = $("authMessage"), btn = $("authSubmitBtn");
+
+  if (!email) return msgEl && (msgEl.textContent = "Введите email");
+  if (authMode !== "reset" && password.length < 6) return msgEl && (msgEl.textContent = "Пароль должен содержать минимум 6 символов");
+
+  if (btn) btn.disabled = true;
+  if (msgEl) { msgEl.textContent = "Подождите..."; msgEl.classList.remove("success"); }
 
   try {
+    const headers = { apikey: SUPABASE_KEY, "Content-Type": "application/json" };
     if (authMode === "reset") {
-      const res = await fetchWithTimeout(
-        SUPABASE_URL + "/auth/v1/recover",
-        {
-          method: "POST",
-          headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({ email })
-        },
-        5000
-      );
+      const res = await fetchWithTimeout(`${SUPABASE_URL}/auth/v1/recover`, { method: "POST", headers, body: JSON.stringify({ email }) }, 6000);
       if (!res.ok) throw new Error("Recover error");
-      if (msgEl) {
-        msgEl.classList.add("success");
-        msgEl.textContent = "Письмо для сброса пароля отправлено на " + email;
-      }
+      if (msgEl) { msgEl.classList.add("success"); msgEl.textContent = "Письмо для сброса пароля отправлено на " + email; }
       return;
     }
 
-    const endpoint = authMode === "register"
-      ? SUPABASE_URL + "/auth/v1/signup"
-      : SUPABASE_URL + "/auth/v1/token?grant_type=password";
-    const payload = authMode === "register"
-      ? { email, password, data: { name: name || email.split("@")[0], avatar_color: "#d4af37" } }
-      : { email, password };
+    const url = `${SUPABASE_URL}/auth/v1/${isReg ? "signup" : "token?grant_type=password"}`;
+    const body = isReg ? { email, password, data: { name: defaultName, avatar_color: "#d4af37" } } : { email, password };
+    const res = await fetchWithTimeout(url, { method: "POST", headers, body: JSON.stringify(body) }, 6000);
+    let data = await res.json();
+    if (!res.ok) throw new Error(data.msg || data.error_description || data.message);
 
-    const res = await fetchWithTimeout(
-      endpoint,
-      {
-        method: "POST",
-        headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      },
-      5000
-    );
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.msg || data.error_description || data.message || "Auth error");
+    if (!data.access_token && isReg) {
+      const loginRes = await fetchWithTimeout(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: "POST", headers, body: JSON.stringify({ email, password }) }, 6000).catch(() => null);
+      if (loginRes?.ok) data = await loginRes.json();
+    }
 
-    if (data.access_token && data.user) {
+    if (data?.access_token && data?.user) {
       saveAuthSession(data);
+      if (isReg) await upsertUserProfile(data.access_token, data.user.id, defaultName, "#d4af37");
       await fetchUserProfile();
       closeModals();
-    } else if (authMode === "register" && msgEl) {
+      if (isReg) openProfileModal(true);
+    } else if (isReg && msgEl) {
       msgEl.classList.add("success");
-      msgEl.textContent = "Аккаунт создан! Проверьте почту или войдите.";
+      msgEl.textContent = "Аккаунт создан! Подтвердите email по ссылке из письма и войдите.";
     }
   } catch (err) {
     if (msgEl) msgEl.textContent = translateAuthError(err.message);
   } finally {
-    if (submitBtn) submitBtn.disabled = false;
+    if (btn) btn.disabled = false;
   }
 }
 
 async function handleProfileSave(e) {
   e.preventDefault();
-  const saved = getSavedAuth();
-  if (!saved || !saved.access_token || !currentUser) return;
+  const s = getSavedAuth(), newName = $("profileNameInput")?.value.trim(), newPass = $("profileNewPass")?.value || "";
+  const msgEl = $("profileMessage"), btn = $("profileSaveBtn");
+  if (!s?.access_token || !currentUser || !newName) return;
 
-  const newName = $("profileNameInput") ? $("profileNameInput").value.trim() : "";
-  const newPass = $("profileNewPass") ? $("profileNewPass").value : "";
-  const msgEl = $("profileMessage");
-  const saveBtn = $("profileSaveBtn");
-  if (!newName) return;
-  if (saveBtn) saveBtn.disabled = true;
-  if (msgEl) {
-    msgEl.textContent = "";
-    msgEl.classList.remove("success");
-  }
+  if (btn) btn.disabled = true;
+  if (msgEl) { msgEl.textContent = ""; msgEl.classList.remove("success"); }
 
   try {
-    const userUpdate = { data: { name: newName, avatar_color: selectedAvatarColor } };
-    if (newPass && newPass.length >= 6) userUpdate.password = newPass;
+    const update = { data: { name: newName, avatar_color: selectedAvatarColor }, ...(newPass.length >= 6 ? { password: newPass } : {}) };
+    const res = await fetchWithTimeout(`${SUPABASE_URL}/auth/v1/user`, { method: "PUT", headers: getAuthHeaders(s.access_token), body: JSON.stringify(update) }, 6000);
+    const updatedUser = await res.json();
+    if (!res.ok) throw new Error(updatedUser.msg || updatedUser.message);
 
-    const userRes = await fetchWithTimeout(
-      SUPABASE_URL + "/auth/v1/user",
-      {
-        method: "PUT",
-        headers: getAuthHeaders(saved.access_token),
-        body: JSON.stringify(userUpdate)
-      },
-      5000
-    );
-    const updatedUser = await userRes.json();
-    if (!userRes.ok) throw new Error(updatedUser.msg || updatedUser.message || "Update error");
-
-    saved.user = updatedUser;
-    saveAuthSession(saved);
-
-    await fetchWithTimeout(
-      SUPABASE_URL + "/rest/v1/profiles?id=eq." + currentUser.id,
-      {
-        method: "PATCH",
-        headers: getAuthHeaders(saved.access_token),
-        body: JSON.stringify({ username: newName, avatar_color: selectedAvatarColor })
-      },
-      4000
-    );
-
+    saveAuthSession({ ...s, user: updatedUser });
+    await upsertUserProfile(s.access_token, currentUser.id, newName, selectedAvatarColor);
     currentProfile = { ...(currentProfile || {}), username: newName, avatar_color: selectedAvatarColor };
     renderAuthNav();
-    if ($("profileAvatarPreview")) {
-      $("profileAvatarPreview").textContent = newName.charAt(0);
-      $("profileAvatarPreview").style.backgroundColor = selectedAvatarColor;
-    }
+
+    if ($("profileAvatarPreview")) { $("profileAvatarPreview").textContent = newName.charAt(0).toUpperCase(); $("profileAvatarPreview").style.backgroundColor = selectedAvatarColor; }
     if ($("profileNewPass")) $("profileNewPass").value = "";
-    if (msgEl) {
-      msgEl.classList.add("success");
-      msgEl.textContent = "Профиль успешно сохранён";
-    }
+    if (msgEl) { msgEl.classList.add("success"); msgEl.textContent = "Профиль успешно сохранён"; }
   } catch (err) {
     if (msgEl) msgEl.textContent = translateAuthError(err.message);
   } finally {
-    if (saveBtn) saveBtn.disabled = false;
+    if (btn) btn.disabled = false;
   }
 }
 
 function initAuth() {
-  const saved = getSavedAuth();
-  currentUser = saved && saved.user ? saved.user : null;
+  currentUser = getSavedAuth()?.user || null;
   renderAuthNav();
   refreshAuthTokenIfNeeded();
 
-  document.querySelectorAll("[data-auth-mode]").forEach((tab) => {
-    tab.onclick = () => setAuthMode(tab.dataset.authMode);
-  });
+  document.querySelectorAll("[data-auth-mode]").forEach(t => (t.onclick = () => setAuthMode(t.dataset.authMode)));
+  if ($("togglePassBtn") && $("authPassword")) $("togglePassBtn").onclick = () => ($("authPassword").type = $("authPassword").type === "password" ? "text" : "password");
 
-  const togglePass = $("togglePassBtn");
-  if (togglePass && $("authPassword")) {
-    togglePass.onclick = () => {
-      const inp = $("authPassword");
-      inp.type = inp.type === "password" ? "text" : "password";
-    };
-  }
-
-  document.querySelectorAll("#avatarColorPicker .color-dot").forEach((dot) => {
+  document.querySelectorAll("#avatarColorPicker .color-dot").forEach(dot => {
     dot.onclick = () => {
       selectedAvatarColor = dot.dataset.color;
-      document.querySelectorAll("#avatarColorPicker .color-dot").forEach((d) => d.classList.remove("active"));
+      document.querySelectorAll("#avatarColorPicker .color-dot").forEach(d => d.classList.remove("active"));
       dot.classList.add("active");
       if ($("profileAvatarPreview")) $("profileAvatarPreview").style.backgroundColor = selectedAvatarColor;
     };
   });
 
-  if ($("authForm")) $("authForm").addEventListener("submit", handleAuthSubmit);
-  if ($("profileForm")) $("profileForm").addEventListener("submit", handleProfileSave);
+  $("authForm")?.addEventListener("submit", handleAuthSubmit);
+  $("profileForm")?.addEventListener("submit", handleProfileSave);
   if ($("profileLogoutBtn")) $("profileLogoutBtn").onclick = handleLogout;
 }

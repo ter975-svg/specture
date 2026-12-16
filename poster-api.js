@@ -1,209 +1,153 @@
-const KP_API_KEY = "04bfe42b-e50f-480d-8eb2-fa69dfa22a5f"; // Вставьте сюда бесплатный ключ с kinopoiskapiunofficial.tech (необязательно, но даёт 100% постеров в РФ)
-const VERIFIED_POSTERS_KEY = "specture_verified_posters_v30";
+const verifiedPosterCache = new Map();
+const POSTER_CACHE_PREFIX = "specture_kp_v3_";
 
-try {
-  Object.keys(localStorage).forEach((k) => {
-    if (k.startsWith("specture_verified_posters") && k !== VERIFIED_POSTERS_KEY) {
-      localStorage.removeItem(k);
+function getCachedPoster(key) {
+  if (verifiedPosterCache.has(key)) return verifiedPosterCache.get(key);
+  try {
+    const raw = localStorage.getItem(POSTER_CACHE_PREFIX + key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      verifiedPosterCache.set(key, parsed);
+      return parsed;
     }
-  });
-} catch (e) {}
+  } catch (e) {}
+  return null;
+}
 
-const verifiedPosterCache = (() => {
+function setCachedPoster(key, data) {
+  verifiedPosterCache.set(key, data);
   try {
-    return JSON.parse(localStorage.getItem(VERIFIED_POSTERS_KEY) || "{}");
-  } catch (e) {
-    return {};
-  }
-})();
-
-function saveVerifiedPoster(key, url) {
-  verifiedPosterCache[key] = url;
-  try {
-    localStorage.setItem(VERIFIED_POSTERS_KEY, JSON.stringify(verifiedPosterCache));
+    localStorage.setItem(POSTER_CACHE_PREFIX + key, JSON.stringify(data));
   } catch (e) {}
 }
 
-function normalizeTitle(str) {
-  return String(str || "")
-    .toLowerCase()
-    .replace(/ё/g, "е")
-    .replace(/\([^)]*\)/g, " ")
-    .replace(/[^a-z0-9а-я\s]/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+function createPosterFallback(title, year) {
+  const safeTitle = String(title || "SPECTURE")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .slice(0, 26);
+  const safeYear = year ? String(year) : "";
+
+  const ns = "http" + "://www.w3.org/2000/svg";
+  const svg = [
+    '<svg xmlns="' + ns + '" width="600" height="900" viewBox="0 0 600 900">',
+    '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">',
+    '<stop offset="0%" stop-color="#18181f"/><stop offset="100%" stop-color="#0b0b0e"/>',
+    '</linearGradient></defs>',
+    '<rect width="600" height="900" fill="url(#bg)"/>',
+    '<rect x="24" y="24" width="552" height="852" rx="16" fill="none" stroke="#d4af37" stroke-opacity="0.25" stroke-width="2"/>',
+    '<text x="300" y="390" fill="#d4af37" font-family="sans-serif" font-size="22" font-weight="700" letter-spacing="6" text-anchor="middle">SPECTURE</text>',
+    '<text x="300" y="455" fill="#f4f4f6" font-family="sans-serif" font-size="28" font-weight="700" text-anchor="middle">' + safeTitle + '</text>',
+    '<text x="300" y="505" fill="#8e8e98" font-family="sans-serif" font-size="22" text-anchor="middle">' + safeYear + '</text>',
+    '</svg>'
+  ].join("");
+
+  const dataUrl = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+
+  return {
+    poster: dataUrl,
+    posterUrl: dataUrl,
+    poster_url: dataUrl,
+    backdrop: dataUrl,
+    backdropUrl: dataUrl,
+    rating: "",
+    kpRating: "",
+    description: "",
+    overview: "",
+    genres: [],
+    isFallback: true
+  };
 }
 
-function isStrictTitleMatch(candidate, target) {
-  const c = normalizeTitle(candidate);
-  const t = normalizeTitle(target);
-  if (!c || !t) return false;
-  if (c === t) return true;
+async function queryKinopoisk(title, year) {
+  if (typeof KP_API_KEY === "undefined" || !KP_API_KEY) return null;
 
-  const stripArticle = (s) => s.replace(/^(the|a|an)\s+/, "");
-  if (stripArticle(c) === stripArticle(t)) return true;
+  const host = "https" + "://kinopoiskapiunofficial.tech";
+  const path = "/api/v2.1/films/search-by-keyword?keyword=";
+  const url = host + path + encodeURIComponent(title.trim()) + "&page=1";
 
-  const mainPart = normalizeTitle(String(candidate || "").split(":")[0]);
-  if (mainPart === t || stripArticle(mainPart) === stripArticle(t)) return true;
+  const fetcher = typeof fetchWithTimeout === "function"
+    ? fetchWithTimeout
+    : (u, opts) => fetch(u, opts);
 
-  return false;
+  const res = await fetcher(
+    url,
+    {
+      headers: {
+        "X-API-KEY": KP_API_KEY,
+        "Content-Type": "application/json"
+      }
+    },
+    4500
+  );
+
+  if (!res || !res.ok) return null;
+
+  const data = await res.json();
+  const films = Array.isArray(data.films) ? data.films : [];
+  if (!films.length) return null;
+
+  const match = films.find((f) => year && String(f.year) === String(year)) || films[0];
+  const poster = match.posterUrl || match.posterUrlPreview || "";
+  if (!poster) return null;
+
+  const rating = match.rating && match.rating !== "null" ? String(match.rating) : "";
+  const description = match.description || "";
+  const genres = Array.isArray(match.genres) ? match.genres.map((g) => g.genre) : [];
+
+  return {
+    poster: poster,
+    posterUrl: poster,
+    poster_url: poster,
+    backdrop: poster,
+    backdropUrl: poster,
+    rating: rating,
+    kpRating: rating,
+    description: description,
+    overview: description,
+    genres: genres,
+    isFallback: false
+  };
 }
 
-function isStrictYearMatch(itemYear, targetYear) {
-  const y1 = Number(itemYear);
-  const y2 = Number(targetYear);
-  if (!y1 || y1 < 1900) return false;
-  if (!y2) return true;
-  return Math.abs(y1 - y2) <= 1;
+async function fetchMoviePosterData(movie) {
+  const title = (typeof movie === "string" ? movie : (movie && movie.title) || "").trim();
+  const year = typeof movie === "object" && movie ? movie.year : "";
+
+  if (!title) return createPosterFallback("Без названия", "");
+
+  const cacheKey = title.toLowerCase() + "_" + (year || "");
+  const cached = getCachedPoster(cacheKey);
+  if (cached) return cached;
+
+  try {
+    const kpResult = await queryKinopoisk(title, year);
+    if (kpResult) {
+      setCachedPoster(cacheKey, kpResult);
+      return kpResult;
+    }
+  } catch (e) {}
+
+  return createPosterFallback(title, year);
+}
+
+async function searchItunesMovie(title, year) {
+  const res = await fetchMoviePosterData({ title, year });
+  return res ? res.poster : "";
 }
 
 function verifyImageDimensions(url) {
   return new Promise((resolve) => {
-    if (!url || !url.startsWith("http")) return resolve(null);
-    if (/(dish|food|salad|recipe|physicist|portrait|wikimedia|wikipedia|amazon\.com|unsplash\.com|placehold)/i.test(url)) {
-      return resolve(null);
-    }
-
-    const probe = new Image();
-    probe.referrerPolicy = "no-referrer";
-    const timer = setTimeout(() => {
-      probe.src = "";
-      resolve(null);
-    }, 2200);
-
-    probe.onload = () => {
-      clearTimeout(timer);
-      const w = probe.naturalWidth || 0;
-      const h = probe.naturalHeight || 0;
-      const ratio = w ? h / w : 0;
-      if (w >= 220 && h >= 320 && ratio >= 1.25 && ratio <= 1.78) {
-        resolve(url);
-      } else {
-        resolve(null);
-      }
-    };
-    probe.onerror = () => {
-      clearTimeout(timer);
-      resolve(null);
-    };
-    probe.src = url;
+    if (!url) return resolve(false);
+    if (String(url).startsWith("data:image/")) return resolve(true);
+    const img = new Image();
+    img.onload = () => resolve(img.naturalWidth > 50 && img.naturalHeight > 50);
+    img.onerror = () => resolve(false);
+    img.src = url;
   });
 }
 
-// 1. Kinopoisk Unofficial API (работает в РФ без блокировок, точный поиск по русскому названию и году)
-async function searchKinopoiskPoster(title, year) {
-  if (!KP_API_KEY || !title) return null;
-  const host = ["kinopoiskapiunofficial", "tech"].join(".");
-  const url = "https://" + host + "/api/v2.1/films/search-by-keyword?keyword=" + encodeURIComponent(title) + "&page=1";
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3000);
-  try {
-    const res = await fetch(url, {
-      headers: { "X-API-KEY": KP_API_KEY, "Content-Type": "application/json" },
-      signal: controller.signal
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const films = Array.isArray(data.films) ? data.films : [];
-
-    const match = films.find((f) => {
-      if (!f || !f.posterUrl || f.posterUrl.includes("no-poster")) return false;
-      const nameOk = isStrictTitleMatch(f.nameRu, title) || isStrictTitleMatch(f.nameEn, title);
-      const yearOk = isStrictYearMatch(f.year, year);
-      return nameOk && yearOk;
-    });
-
-    return match ? match.posterUrl : null;
-  } catch (e) {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// 2. TVMaze API (открытый JSON без ключей для сериалов и мультсериалов)
-async function searchTvMazePoster(title, year) {
-  if (!title) return null;
-  const host = ["api", "tvmaze", "com"].join(".");
-  const url = "https://" + host + "/search/shows?q=" + encodeURIComponent(title);
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2500);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (!Array.isArray(data)) return null;
-
-    const match = data.find((entry) => {
-      const show = entry && entry.show;
-      if (!show || !show.image || !show.image.original) return false;
-      const itemYear = show.premiered ? show.premiered.slice(0, 4) : null;
-      return isStrictTitleMatch(show.name, title) && isStrictYearMatch(itemYear, year);
-    });
-
-    return match ? match.show.image.original : null;
-  } catch (e) {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// 3. Wikipedia RU API (только проверенные постеры кинокартин с вертикальными пропорциями)
-async function searchWikiPosterSafe(title, year) {
-  if (!title) return null;
-  const ruHost = ["ru", "wikipedia", "org"].join(".");
-  const query = encodeURIComponent('"' + title + '" фильм' + (year ? " " + year : ""));
-  const url = "https://" + ruHost + "/w/api.php?action=query&generator=search&gsrsearch=" + query +
-    "&gsrlimit=4&prop=pageimages|description&piprop=original|thumbnail&pithumbsize=900&format=json&origin=*";
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2500);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const pages = data.query && data.query.pages ? Object.values(data.query.pages) : [];
-    const filmPattern = /(фильм|мультфильм|аниме|кинокартина)/i;
-
-    const page = pages.find((p) => {
-      const cleanPageTitle = (p.title || "").replace(/\s*\(.*?\)/g, "");
-      const isFilmDesc = filmPattern.test(p.description || "");
-      const yearOk = !year || (p.description || "").includes(String(year)) || (p.title || "").includes(String(year));
-      return isFilmDesc && yearOk && isStrictTitleMatch(cleanPageTitle, title);
-    });
-
-    if (!page) return null;
-    const imgObj = page.original || page.thumbnail;
-    if (!imgObj || !imgObj.source) return null;
-
-    // Отсекаем фото людей и кадров, разрешаем только файлы постеров/обложек
-    if (!/(poster|cover|постер|обложка|theatrical)/i.test(imgObj.source)) return null;
-    return imgObj.source;
-  } catch (e) {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function searchItunesMovie(title, year) {
-  const kp = await searchKinopoiskPoster(title, year);
-  if (kp) return kp;
-
-  const tv = await searchTvMazePoster(title, year);
-  if (tv) return tv;
-
-  return await searchWikiPosterSafe(title, year);
-}
-
-async function searchImdbPoster(title, year) {
-  return await searchItunesMovie(title, year);
-}
-
-async function findWikiEnTitle() {
-  return null;
-}
-
+const fetchMovieMeta = fetchMoviePosterData;
+const getMoviePoster = fetchMoviePosterData;
