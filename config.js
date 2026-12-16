@@ -1,9 +1,10 @@
 const $ = (id) => document.getElementById(id);
 
 const PROJECT_ID = "oxjjdpoeyldnyshdsvej";
-const SUPABASE_URL = "https://" + PROJECT_ID + ".supabase.co";
+const SUPABASE_HOST = [PROJECT_ID, "supabase", "co"].join(".");
+const SUPABASE_URL = "https://" + SUPABASE_HOST;
 const SUPABASE_KEY = "sb_publishable_N91bpQ632BYU0pzl5moSzA_BC1rUe89";
-const LOCAL_KEY = "specture_movies_cache_v12";
+const LOCAL_KEY = "specture_movies_cache_v14";
 
 const API = SUPABASE_URL + "/rest/v1/movies";
 const HEADERS = {
@@ -11,6 +12,7 @@ const HEADERS = {
   "Content-Type": "application/json",
   Prefer: "return=representation"
 };
+
 
 const HD_FILMS = [
   "https://mozilla.net",
@@ -60,10 +62,10 @@ function getLocalCache() {
     const raw = localStorage.getItem(LOCAL_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     }
   } catch (e) {}
-  return [...FALLBACK_CATALOG];
+  return Array.isArray(FALLBACK_CATALOG) ? [...FALLBACK_CATALOG] : [];
 }
 
 function saveLocalCache(list) {
