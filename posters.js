@@ -1,206 +1,203 @@
 const posters = new Map();
-
-const GENRE_THEMES = {
-  "Фантастика": { top: "#0f172a", bottom: "#08080a", glow: "rgba(56, 189, 248, 0.22)" },
-  "Боевик": { top: "#1f120e", bottom: "#08080a", glow: "rgba(249, 115, 22, 0.22)" },
-  "Драма": { top: "#1c1710", bottom: "#08080a", glow: "rgba(212, 175, 55, 0.26)" },
-  "Анимация": { top: "#0d1f1a", bottom: "#08080a", glow: "rgba(52, 211, 153, 0.22)" }
-};
-
-const EXTRA_EN_TITLES = {
-  "Оппенгеймер": "Oppenheimer",
-  "Рататуй": "Ratatouille",
-  "Головоломка": "Inside Out",
-  "Головоломка 2": "Inside Out 2",
-  "Интерстеллар": "Interstellar",
-  "Начало": "Inception",
-  "Тёмный рыцарь": "The Dark Knight",
-  "Темный рыцарь": "The Dark Knight",
-  "Бегущий по лезвию 2049": "Blade Runner 2049",
-  "Побег из Шоушенка": "The Shawshank Redemption",
-  "Унесённые призраками": "Spirited Away",
-  "Унесенные призраками": "Spirited Away",
-  "Дюна": "Dune",
-  "Дюна: Часть вторая": "Dune: Part Two",
-  "Джон Уик": "John Wick",
-  "Зелёная миля": "The Green Mile",
-  "Зеленая миля": "The Green Mile",
-  "Человек-паук: Через вселенные": "Spider-Man: Into the Spider-Verse",
-  "Человек-паук: Паутина вселенных": "Spider-Man: Across the Spider-Verse",
-  "Бойцовский клуб": "Fight Club",
-  "Матрица": "The Matrix",
-  "Форрест Гамп": "Forrest Gump",
-  "Крёстный отец": "The Godfather",
-  "Крестный отец": "The Godfather",
-  "Криминальное чтиво": "Pulp Fiction",
-  "Гладиатор": "Gladiator",
-  "Титаник": "Titanic",
-  "Аватар": "Avatar",
-  "Джокер": "Joker",
-  "Паразиты": "Parasite",
-  "Довод": "Tenet",
-  "Престиж": "The Prestige",
-  "Волк с Уолл-стрит": "The Wolf of Wall Street",
-  "Остров проклятых": "Shutter Island",
-  "ВАЛЛ-И": "WALL-E",
-  "Тайна Коко": "Coco",
-  "Зверополис": "Zootopia",
-  "Холодное сердце": "Frozen",
-  "Шрек": "Shrek",
-  "Король Лев": "The Lion King",
-  "1+1": "The Intouchables",
-  "Джентльмены": "The Gentlemen"
-};
+const posterMemoryCache = new Map();
+const savedToDbKeys = new Set();
 
 function getPosterCacheKey(movie) {
-  const norm = typeof normalizeTitle === "function"
-    ? normalizeTitle(movie.title)
-    : String(movie.title || "").toLowerCase().trim();
-  return norm + "__" + (movie.year || "0");
+  return getPosterRequestKey(movie?.title, movie?.year);
 }
 
-function drawRoundedBox(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  if (typeof ctx.roundRect === "function") {
-    ctx.roundRect(x, y, w, h, r);
-  } else {
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-  }
-  ctx.closePath();
+function escapeSvgText(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
-function fallbackPoster(movieOrTitle) {
-  const isObj = movieOrTitle && typeof movieOrTitle === "object";
-  const title = isObj ? (movieOrTitle.title || "Фильм") : String(movieOrTitle || "Фильм");
-  const genre = isObj && movieOrTitle.genre ? movieOrTitle.genre : "Драма";
-  const year = isObj && movieOrTitle.year ? String(movieOrTitle.year) : "";
-  const theme = GENRE_THEMES[genre] || GENRE_THEMES["Драма"];
+function buildPosterSvg(movie) {
+  const title = escapeSvgText((movie?.title || "SPECTURE").slice(0, 26));
+  const genre = escapeSvgText((movie?.genre || "Кино").slice(0, 22));
+  const year = escapeSvgText(movie?.year ? String(movie.year) : "");
+  const rating = movie?.rating ? `★ ${escapeSvgText(String(movie.rating))}` : "";
 
-  const c = Object.assign(document.createElement("canvas"), { width: 800, height: 1200 });
-  const ctx = c.getContext("2d");
+  const svg = `<svg xmlns="http://w3.org" width="400" height="600" viewBox="0 0 400 600">
+    <defs>
+      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#1b2236"/>
+        <stop offset="55%" stop-color="#101420"/>
+        <stop offset="100%" stop-color="#080a10"/>
+      </linearGradient>
+      <radialGradient id="glow" cx="75%" cy="20%" r="60%">
+        <stop offset="0%" stop-color="rgba(212,175,55,0.22)"/>
+        <stop offset="100%" stop-color="rgba(212,175,55,0)"/>
+      </radialGradient>
+    </defs>
+    <rect width="400" height="600" fill="url(#bg)"/>
+    <rect width="400" height="600" fill="url(#glow)"/>
+    <rect x="20" y="20" width="360" height="560" rx="18" fill="none" stroke="rgba(212,175,55,0.35)" stroke-width="1.5"/>
+    <text x="36" y="64" fill="#d4af37" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="700" letter-spacing="2">SPECTURE</text>
+    <text x="364" y="64" text-anchor="end" fill="#facc15" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="600">${rating}</text>
+    <text x="36" y="485" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="25" font-weight="700">${title}</text>
+    <text x="36" y="518" fill="#9ca3af" font-family="system-ui, -apple-system, sans-serif" font-size="15">${genre}${year ? " • " + year : ""}</text>
+  </svg>`;
 
-  const bgGrad = ctx.createLinearGradient(0, 0, 800, 1200);
-  bgGrad.addColorStop(0, theme.top);
-  bgGrad.addColorStop(1, theme.bottom);
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, 800, 1200);
-
-  const radGrad = ctx.createRadialGradient(400, 540, 50, 400, 540, 480);
-  radGrad.addColorStop(0, theme.glow);
-  radGrad.addColorStop(1, "transparent");
-  ctx.fillStyle = radGrad;
-  ctx.fillRect(0, 0, 800, 1200);
-
-  drawRoundedBox(ctx, 32, 32, 736, 1136, 68);
-  ctx.strokeStyle = "#d4af37";
-  ctx.globalAlpha = 0.65;
-  ctx.lineWidth = 5;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-
-  ctx.fillStyle = "#d4af37";
-  ctx.font = "bold 28px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("S P E C T U R E", 400, 122);
-
-  ctx.fillStyle = "#f3f4f6";
-  ctx.font = "bold 64px sans-serif";
-  const words = title.split(" ");
-  const lines = [];
-  let line = "";
-  for (const w of words) {
-    const test = (line + " " + w).trim();
-    if (ctx.measureText(test).width > 640 && line) {
-      lines.push(line);
-      line = w;
-    } else {
-      line = test;
-    }
-  }
-  if (line) lines.push(line);
-
-  const visibleLines = lines.slice(0, 4);
-  const startY = 590 - ((visibleLines.length - 1) * 40);
-  visibleLines.forEach((l, idx) => ctx.fillText(l, 400, startY + idx * 80));
-
-  const badgeText = (genre + (year ? " • " + year : "")).toUpperCase();
-  ctx.font = "bold 26px sans-serif";
-  const badgeW = Math.min(600, ctx.measureText(badgeText).width + 76);
-  drawRoundedBox(ctx, 400 - badgeW / 2, 1020, badgeW, 62, 31);
-  ctx.fillStyle = "rgba(212, 175, 55, 0.1)";
-  ctx.fill();
-  ctx.strokeStyle = "#d4af37";
-  ctx.globalAlpha = 0.5;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-
-  ctx.fillStyle = "#d4af37";
-  ctx.fillText(badgeText, 400, 1060);
-  return c.toDataURL("image/png");
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
-function persistPosterToSupabase(movie, url) {
-  if (!movie || !movie.id || movie.id > 1e12 || !url || !url.startsWith("http")) return;
-  if (movie.poster === url) return;
+function fallbackPoster(movie) {
+  return buildPosterSvg(movie);
+}
+
+/**
+ * Сохраняет найденный постер в таблицу movies в Supabase,
+ * чтобы при следующих заходах он брался из БД без расхода лимитов API.
+ */
+async function persistPosterToSupabase(movie, url) {
+  if (!movie || !movie.title || !url || !url.startsWith("http")) return;
+  if (typeof API === "undefined" || typeof HEADERS === "undefined") return;
+
+  const dbKey = `${normalizeTitle(movie.title)}_${movie.year || ""}`;
+  if (savedToDbKeys.has(dbKey) && movie.poster === url) return;
+
   movie.poster = url;
-  fetch(API + "?id=eq." + movie.id, {
-    method: "PATCH",
-    headers: HEADERS,
-    body: JSON.stringify({ poster: url })
-  }).catch(() => {});
-}
+  savedToDbKeys.add(dbKey);
 
-function getKnownEnglishTitle(title) {
-  const cleanKey = String(title || "").trim();
-  if (EXTRA_EN_TITLES[cleanKey]) return EXTRA_EN_TITLES[cleanKey];
-  if (typeof WIKI_MAP !== "undefined" && WIKI_MAP[cleanKey]) {
-    return WIKI_MAP[cleanKey].replace(/\s*\(.*?\)/g, "").trim();
+  try {
+    // 1. Если у фильма есть реальный ID из базы (не временный timestamp) — обновляем по ID
+    if (movie.id && Number(movie.id) < 1e12) {
+      const res = await fetch(`${API}?id=eq.${encodeURIComponent(movie.id)}`, {
+        method: "PATCH",
+        headers: { ...HEADERS, Prefer: "return=representation" },
+        body: JSON.stringify({ poster: url })
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        if (Array.isArray(updated) && updated.length > 0) return;
+      }
+    }
+
+    // 2. Пробуем обновить по точному названию фильма в таблице movies
+    const patchByTitle = await fetch(
+      `${API}?title=eq.${encodeURIComponent(movie.title)}`,
+      {
+        method: "PATCH",
+        headers: { ...HEADERS, Prefer: "return=representation" },
+        body: JSON.stringify({ poster: url })
+      }
+    );
+
+    if (patchByTitle.ok) {
+      const updatedRows = await patchByTitle.json();
+      if (Array.isArray(updatedRows) && updatedRows.length > 0) {
+        movie.id = updatedRows[0].id;
+        return;
+      }
+    }
+
+    // 3. Если фильма вообще нет в Supabase (например, из INITIAL_MOVIES) — добавляем его в БД
+    const insertRes = await fetch(API, {
+      method: "POST",
+      headers: { ...HEADERS, Prefer: "return=representation" },
+      body: JSON.stringify({
+        title: movie.title,
+        year: Number(movie.year) || 2024,
+        genre: movie.genre || "Драма",
+        rating: Number(movie.rating) || 8.0,
+        description: movie.description || "",
+        poster: url
+      })
+    });
+
+    if (insertRes.ok) {
+      const inserted = await insertRes.json();
+      if (Array.isArray(inserted) && inserted[0]?.id) {
+        movie.id = inserted[0].id;
+      }
+    }
+  } catch (err) {
+    savedToDbKeys.delete(dbKey);
+    console.warn("Не удалось сохранить постер в Supabase:", err);
   }
-  return null;
 }
 
 async function getPoster(movie) {
-  const sessionKey = getPosterCacheKey(movie);
-  if (posters.has(sessionKey)) return posters.get(sessionKey);
+  if (!movie) return buildPosterSvg({});
 
-  // 1. Проверяем сохранённый кэш текущей версии
-  if (verifiedPosterCache[sessionKey]) {
+  const key = getPosterRequestKey(movie.title, movie.year);
+
+  // 1. Сначала проверяем постер, который уже пришёл из базы данных Supabase (movie.poster)
+  if (isLikelyPosterUrl(movie.poster)) {
+    const dbImageValid = await verifyImageDimensions(movie.poster);
+    if (dbImageValid) {
+      movie._hasRealPoster = true;
+      saveVerifiedPoster(key, dbImageValid);
+      posterMemoryCache.set(key, dbImageValid);
+      posters.set(key, dbImageValid);
+      return dbImageValid;
+    }
+  }
+
+  // 2. Проверяем кэш в памяти текущей вкладки
+  if (posterMemoryCache.has(key)) {
+    const cached = posterMemoryCache.get(key);
+    movie._hasRealPoster = !cached.startsWith("data:");
+    return cached;
+  }
+
+  // 3. Проверяем кэш в localStorage (если ранее уже находили и записали в БД)
+  if (verifiedPosterCache[key]) {
+    const cachedValid = await verifyImageDimensions(verifiedPosterCache[key]);
+    if (cachedValid) {
+      movie._hasRealPoster = true;
+      posterMemoryCache.set(key, cachedValid);
+      posters.set(key, cachedValid);
+      // На всякий случай синхронизируем с Supabase, если в movie.poster было пусто
+      if (movie.poster !== cachedValid) {
+        persistPosterToSupabase(movie, cachedValid);
+      }
+      return cachedValid;
+    }
+  }
+
+  // 4. Только если в БД и кэше пусто — обращаемся к API Кинопоиска
+  let validUrl = null;
+  if (movie.title && typeof fetchPosterFromApi === "function") {
+    validUrl = await fetchPosterFromApi(movie.title, movie.year);
+  }
+
+  if (validUrl) {
     movie._hasRealPoster = true;
-    posters.set(sessionKey, verifiedPosterCache[sessionKey]);
-    return verifiedPosterCache[sessionKey];
+    saveVerifiedPoster(key, validUrl);
+    posterMemoryCache.set(key, validUrl);
+    posters.set(key, validUrl);
+
+    // Сразу сохраняем найденный постер в базу данных Supabase
+    await persistPosterToSupabase(movie, validUrl);
+    return validUrl;
   }
 
-  // 2. Ищем точный постер по названию и году (не доверяя старым ссылкам из БД)
-  const knownEn = getKnownEnglishTitle(movie.title);
-  let foundUrl = null;
-
-  if (knownEn) {
-    const rawEnUrl = await searchItunesMovie(knownEn, movie.year);
-    foundUrl = await verifyImageDimensions(rawEnUrl);
-  }
-
-  if (!foundUrl) {
-    const rawOrigUrl = await searchItunesMovie(movie.title, movie.year);
-    foundUrl = await verifyImageDimensions(rawOrigUrl);
-  }
-
-  if (foundUrl) {
-    movie._hasRealPoster = true;
-    saveVerifiedPoster(sessionKey, foundUrl);
-    persistPosterToSupabase(movie, foundUrl);
-    posters.set(sessionKey, foundUrl);
-    return foundUrl;
-  }
-
+  // 5. Если API недоступно или лимит исчерпан — отдаём SVG-заглушку без записи в БД
   movie._hasRealPoster = false;
-  const fb = fallbackPoster(movie);
-  posters.set(sessionKey, fb);
-  return fb;
+  const fallbackSvg = buildPosterSvg(movie);
+  posterMemoryCache.set(key, fallbackSvg);
+  posters.set(key, fallbackSvg);
+  return fallbackSvg;
 }
 
+function attachPoster(imgElement, movie) {
+  if (!imgElement) return;
 
+  const fallback = buildPosterSvg(movie);
+  imgElement.src = fallback;
+  imgElement.alt = movie?.title || "Постер фильма";
+
+  const requestToken = `${Date.now()}_${Math.random()}`;
+  imgElement.dataset.posterReq = requestToken;
+
+  getPoster(movie).then((resolvedUrl) => {
+    if (imgElement.dataset.posterReq === requestToken && resolvedUrl) {
+      imgElement.src = resolvedUrl;
+    }
+  });
+}

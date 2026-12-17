@@ -174,23 +174,29 @@
         ...(newPass.length >= 6 ? { password: newPass } : {})
       };
 
-      const res = await safeAuthFetch(
-        SUPABASE_URL + "/auth/v1/user",
-        {
-          method: "PUT",
-          headers: getAuthHeaders(saved.access_token),
-          body: JSON.stringify(payload)
-        },
-        6000
-      );
+      // Замените блок вызова safeAuthFetch в profile.js (строки 154–167) на этот:
+const fetcher = typeof fetchWithTimeout === "function" ? fetchWithTimeout : fetch;
+const res = await fetcher(
+  SUPABASE_URL + "/auth/v1/user",
+  {
+    method: "PUT",
+    headers: getAuthHeaders(saved.access_token),
+    body: JSON.stringify(payload)
+  },
+  6000
+);
 
-      const updated = await res.json();
-      if (!res.ok) throw new Error(updated.msg || updated.message || "Ошибка сохранения");
+const updated = await res.json();
+if (!res.ok) throw new Error(updated.msg || updated.message || "Ошибка сохранения");
 
-      saveAuthSession({ ...saved, user: updated });
-      if (typeof upsertUserProfile === "function") {
-        await upsertUserProfile(saved.access_token, saved.user.id, name, state.color);
-      }
+saveAuthSession({ ...saved, user: updated });
+if (typeof currentProfile !== "undefined") {
+  currentProfile = { ...(currentProfile || {}), username: name, avatar_color: state.color };
+}
+if (typeof upsertUserProfile === "function") {
+  await upsertUserProfile(saved.access_token, saved.user.id, name, state.color);
+}
+
 
       if ($id("inpNewPassword")) $id("inpNewPassword").value = "";
       renderPreview();

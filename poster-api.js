@@ -1,153 +1,164 @@
-const verifiedPosterCache = new Map();
-const POSTER_CACHE_PREFIX = "specture_kp_v3_";
+const VERIFIED_POSTERS_STORAGE_KEY = "specture_verified_posters_v1";
+const verifiedPosterCache = loadVerifiedPostersFromStorage();
+const pendingPosterRequests = new Map();
+let kpApiQuotaExceeded = false;
 
-function getCachedPoster(key) {
-  if (verifiedPosterCache.has(key)) return verifiedPosterCache.get(key);
+function loadVerifiedPostersFromStorage() {
   try {
-    const raw = localStorage.getItem(POSTER_CACHE_PREFIX + key);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      verifiedPosterCache.set(key, parsed);
-      return parsed;
-    }
-  } catch (e) {}
-  return null;
+    const raw = localStorage.getItem(VERIFIED_POSTERS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
 }
 
-function setCachedPoster(key, data) {
-  verifiedPosterCache.set(key, data);
+function saveVerifiedPoster(key, url) {
+  if (!key || !url) return;
+  verifiedPosterCache[key] = url;
   try {
-    localStorage.setItem(POSTER_CACHE_PREFIX + key, JSON.stringify(data));
-  } catch (e) {}
+    localStorage.setItem(VERIFIED_POSTERS_STORAGE_KEY, JSON.stringify(verifiedPosterCache));
+  } catch {}
 }
 
-function createPosterFallback(title, year) {
-  const safeTitle = String(title || "SPECTURE")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .slice(0, 26);
-  const safeYear = year ? String(year) : "";
-
-  const ns = "http" + "://www.w3.org/2000/svg";
-  const svg = [
-    '<svg xmlns="' + ns + '" width="600" height="900" viewBox="0 0 600 900">',
-    '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">',
-    '<stop offset="0%" stop-color="#18181f"/><stop offset="100%" stop-color="#0b0b0e"/>',
-    '</linearGradient></defs>',
-    '<rect width="600" height="900" fill="url(#bg)"/>',
-    '<rect x="24" y="24" width="552" height="852" rx="16" fill="none" stroke="#d4af37" stroke-opacity="0.25" stroke-width="2"/>',
-    '<text x="300" y="390" fill="#d4af37" font-family="sans-serif" font-size="22" font-weight="700" letter-spacing="6" text-anchor="middle">SPECTURE</text>',
-    '<text x="300" y="455" fill="#f4f4f6" font-family="sans-serif" font-size="28" font-weight="700" text-anchor="middle">' + safeTitle + '</text>',
-    '<text x="300" y="505" fill="#8e8e98" font-family="sans-serif" font-size="22" text-anchor="middle">' + safeYear + '</text>',
-    '</svg>'
-  ].join("");
-
-  const dataUrl = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
-
-  return {
-    poster: dataUrl,
-    posterUrl: dataUrl,
-    poster_url: dataUrl,
-    backdrop: dataUrl,
-    backdropUrl: dataUrl,
-    rating: "",
-    kpRating: "",
-    description: "",
-    overview: "",
-    genres: [],
-    isFallback: true
-  };
+function getPosterRequestKey(title, year) {
+  const cleanTitle = typeof normalizeTitle === "function"
+    ? normalizeTitle(title)
+    : String(title || "").toLowerCase().trim().replace(/\s+/g, " ");
+  return `${cleanTitle}_${year || ""}`;
 }
 
-async function queryKinopoisk(title, year) {
-  if (typeof KP_API_KEY === "undefined" || !KP_API_KEY) return null;
+function isLikelyPosterUrl(url) {
+  if (!url || typeof url !== "string") return false;
+  const trimmed = url.trim();
+  if (trimmed.startsWith("data:image/")) return true;
+  if (!/^https?:\/\//i.test(trimmed)) return false;
 
-  const host = "https" + "://kinopoiskapiunofficial.tech";
-  const path = "/api/v2.1/films/search-by-keyword?keyword=";
-  const url = host + path + encodeURIComponent(title.trim()) + "&page=1";
-
-  const fetcher = typeof fetchWithTimeout === "function"
-    ? fetchWithTimeout
-    : (u, opts) => fetch(u, opts);
-
-  const res = await fetcher(
-    url,
-    {
-      headers: {
-        "X-API-KEY": KP_API_KEY,
-        "Content-Type": "application/json"
-      }
-    },
-    4500
-  );
-
-  if (!res || !res.ok) return null;
-
-  const data = await res.json();
-  const films = Array.isArray(data.films) ? data.films : [];
-  if (!films.length) return null;
-
-  const match = films.find((f) => year && String(f.year) === String(year)) || films[0];
-  const poster = match.posterUrl || match.posterUrlPreview || "";
-  if (!poster) return null;
-
-  const rating = match.rating && match.rating !== "null" ? String(match.rating) : "";
-  const description = match.description || "";
-  const genres = Array.isArray(match.genres) ? match.genres.map((g) => g.genre) : [];
-
-  return {
-    poster: poster,
-    posterUrl: poster,
-    poster_url: poster,
-    backdrop: poster,
-    backdropUrl: poster,
-    rating: rating,
-    kpRating: rating,
-    description: description,
-    overview: description,
-    genres: genres,
-    isFallback: false
-  };
+  const blocked = [
+    "kinopoisk-ru.clstorage.net",
+    "example.com",
+    "placeholder",
+    "no-poster",
+    "undefined",
+    "null"
+  ];
+  const lower = trimmed.toLowerCase();
+  return !blocked.some((part) => lower.includes(part));
 }
 
-async function fetchMoviePosterData(movie) {
-  const title = (typeof movie === "string" ? movie : (movie && movie.title) || "").trim();
-  const year = typeof movie === "object" && movie ? movie.year : "";
-
-  if (!title) return createPosterFallback("Без названия", "");
-
-  const cacheKey = title.toLowerCase() + "_" + (year || "");
-  const cached = getCachedPoster(cacheKey);
-  if (cached) return cached;
-
-  try {
-    const kpResult = await queryKinopoisk(title, year);
-    if (kpResult) {
-      setCachedPoster(cacheKey, kpResult);
-      return kpResult;
-    }
-  } catch (e) {}
-
-  return createPosterFallback(title, year);
-}
-
-async function searchItunesMovie(title, year) {
-  const res = await fetchMoviePosterData({ title, year });
-  return res ? res.poster : "";
-}
-
-function verifyImageDimensions(url) {
+function verifyImageDimensions(url, timeoutMs = 4500) {
   return new Promise((resolve) => {
-    if (!url) return resolve(false);
-    if (String(url).startsWith("data:image/")) return resolve(true);
+    if (!isLikelyPosterUrl(url)) {
+      resolve(null);
+      return;
+    }
+
     const img = new Image();
-    img.onload = () => resolve(img.naturalWidth > 50 && img.naturalHeight > 50);
-    img.onerror = () => resolve(false);
+    let settled = false;
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      resolve(result);
+    };
+
+    const timer = setTimeout(() => finish(null), timeoutMs);
+
+    img.onload = () => {
+      const valid = img.naturalWidth >= 100 && img.naturalHeight >= 140;
+      finish(valid ? url : null);
+    };
+
+    img.onerror = () => finish(null);
     img.src = url;
   });
 }
 
-const fetchMovieMeta = fetchMoviePosterData;
-const getMoviePoster = fetchMoviePosterData;
+function getKpRequestHeaders() {
+  if (typeof getKpHeaders === "function") {
+    return getKpHeaders();
+  }
+  const headers = { Accept: "application/json" };
+  if (typeof KP_API_KEY !== "undefined" && KP_API_KEY) {
+    headers["X-API-KEY"] = KP_API_KEY;
+  }
+  return headers;
+}
+
+async function safeJsonFetch(url, options, timeoutMs = 4000) {
+  if (typeof fetchWithTimeout === "function") {
+    return fetchWithTimeout(url, options, timeoutMs);
+  }
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+async function fetchPosterFromApi(title, year) {
+  if (!title || kpApiQuotaExceeded) return null;
+
+  const key = getPosterRequestKey(title, year);
+  if (verifiedPosterCache[key]) return verifiedPosterCache[key];
+  if (pendingPosterRequests.has(key)) return pendingPosterRequests.get(key);
+
+  const reqPromise = (async () => {
+    const query = encodeURIComponent(`${title} ${year || ""}`.trim());
+    const endpoints = [
+      `https://kinopoiskapiunofficial.tech{query}&page=1`,
+      `https://kinopoisk.dev{query}`
+    ];
+
+    for (const endpoint of endpoints) {
+      if (kpApiQuotaExceeded) break;
+
+      try {
+        const res = await safeJsonFetch(endpoint, { headers: getKpRequestHeaders() }, 4000);
+        if (!res) continue;
+
+        if (res.status === 402 || res.status === 429) {
+          kpApiQuotaExceeded = true;
+          console.warn("Лимит запросов API Кинопоиска исчерпан. Используются постеры из базы данных.");
+          break;
+        }
+
+        if (!res.ok) continue;
+
+        const data = await res.json();
+        const items = data.films || data.docs || [];
+
+        for (const item of items) {
+          const candidates = [
+            item.posterUrlPreview,
+            item.posterUrl,
+            item.poster && item.poster.previewUrl,
+            item.poster && item.poster.url
+          ].filter(Boolean);
+
+          for (const candidate of candidates) {
+            const verifiedUrl = await verifyImageDimensions(candidate);
+            if (verifiedUrl) {
+              saveVerifiedPoster(key, verifiedUrl);
+              return verifiedUrl;
+            }
+          }
+        }
+      } catch {}
+    }
+
+    return null;
+  })();
+
+  pendingPosterRequests.set(key, reqPromise);
+  try {
+    return await reqPromise;
+  } finally {
+    pendingPosterRequests.delete(key);
+  }
+}

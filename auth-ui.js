@@ -1,3 +1,4 @@
+// Замените функцию renderAuthNav() и вызовы openProfileModal в auth-ui.js:
 function renderAuthNav() {
   const nav = $("authNav");
   if (!nav) return;
@@ -7,8 +8,14 @@ function renderAuthNav() {
     return;
   }
   const name = getDisplayUsername();
-  nav.innerHTML = `<button type="button" class="user-pill" title="Открыть личный кабинет" onclick="openProfileModal(false)">
-    <span class="user-avatar-sm" style="background-color:${getAvatarColor()}">${name.charAt(0).toUpperCase()}</span>
+  const avatarUrl = currentUser?.user_metadata?.avatar_url || "";
+  const avatarStyle = avatarUrl
+    ? `background-image:url('${avatarUrl}');background-size:cover;background-position:center;`
+    : `background-color:${getAvatarColor()};`;
+  const avatarText = avatarUrl ? "" : name.charAt(0).toUpperCase();
+
+  nav.innerHTML = `<button type="button" class="user-pill" title="Открыть личный кабинет" onclick="typeof openProfilePage === 'function' ? openProfilePage(false) : openProfileModal(false)">
+    <span class="user-avatar-sm" style="${avatarStyle}">${avatarText}</span>
     <span>${name}</span>
   </button>`;
 }
@@ -85,7 +92,9 @@ async function handleAuthSubmit(e) {
       if (isReg) await upsertUserProfile(data.access_token, data.user.id, defaultName, "#d4af37");
       await fetchUserProfile();
       closeModals();
-      if (isReg) openProfileModal(true);
+      if (isReg) {
+  typeof openProfilePage === "function" ? openProfilePage(true) : openProfileModal(true);
+}
     } else if (isReg && msgEl) {
       msgEl.classList.add("success");
       msgEl.textContent = "Аккаунт создан! Подтвердите email по ссылке из письма и войдите.";
